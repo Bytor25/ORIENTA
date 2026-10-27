@@ -1,0 +1,27 @@
+:root {
+  --status-active: #10b981;
+  --status-warning: #d97706;
+  --status-error: #dc2626;
+  --status-inactive: #6b7280;
+  --status-hidden: #cccccc;
+
+  --sensor-ok: #10b981;
+  --sensor-warning: #d97706;
+  --sensor-offline: #4b5563;
+
+  --file-validating: #7c3aed;
+  --file-generating: #2563eb;
+  --file-generated: #10b981;
+  --file-error: #dc2626;
+  --file-canceled: #4b5563;
+
+  --alert-warning: #d97706;
+  --alert-critical: #dc2626;
+  --alert-informative: #2563eb;
+
+  --train-queued: #7c3aed;
+  --train-training: #2563eb;
+  --train-completed: #10b981;
+  --train-error: #dc2626;
+  --train-canceled: #4b5563;
+}
