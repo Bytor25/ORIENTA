@@ -1,12 +1,13 @@
 from fastapi import APIRouter
 
-from app.api.v1 import admin_account, admin_alerts, admin_catalog, admin_config, admin_formats, admin_stations, alerts, auth, dashboard, public, stations
+from app.api.v1 import admin_account, downloads, admin_alerts, admin_catalog, admin_config, admin_formats, admin_stations, alerts, auth, dashboard, public, stations
 
 api_router = APIRouter()
 api_router.include_router(stations.router)
 api_router.include_router(alerts.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(public.router)
+api_router.include_router(downloads.router)
 api_router.include_router(auth.router)
 api_router.include_router(admin_account.router)
 api_router.include_router(admin_stations.router)

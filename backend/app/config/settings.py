@@ -75,6 +75,23 @@ class Settings(BaseSettings):
     recovery_resend_wait_seconds: int = 60
     recovery_max_per_hour: int = 5
 
+    # Descarga de archivos (V-05). Límites propuestos: PA-46 sigue abierto.
+    downloads_dir: str = "var/downloads"
+    downloads_retention_hours: int = 12  # RN-40
+    downloads_max_range_days: int = 730
+    downloads_max_rows: int = 1_000_000
+    downloads_max_requests_per_hour: int = 5
+    downloads_max_downloads_per_hour: int = 20
+    # PC-14: el texto definitivo de la cita y la licencia está pendiente del área legal.
+    downloads_citation: str = (
+        "Datos del macroproyecto IDI-FR-05, Universidad Católica de Oriente. "
+        "[Texto de cita y licencia por definir: PC-14]. Datos indicativos de sensores de bajo costo."
+    )
+    # Captcha (PA-46): none = desactivado (desarrollo); turnstile = Cloudflare Turnstile.
+    captcha_backend: str = "none"
+    turnstile_secret: SecretStr = SecretStr("")
+    turnstile_site_key: str = ""  # pública: la usa la pantalla para mostrar el captcha
+
     # Dirección <-> coordenadas (PA-45 sigue abierto: por defecto Nominatim de OpenStreetMap)
     geocoder_base_url: str = "https://nominatim.openstreetmap.org"
     geocoder_user_agent: str = "idi-fr-05-platform/0.1"

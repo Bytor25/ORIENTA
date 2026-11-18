@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,7 +10,25 @@ from app.config.settings import get_settings
 from app.core.exceptions import AppBaseException
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Al arrancar: revisa las descargas interrumpidas y limpia los archivos vencidos cada 10 minutos."""
+    stop = None
+    url = settings.database_url.get_secret_value()
+    if url:
+        from app.api.deps import _engine_for
+        from app.downloads.factory import build_download_service, start_maintenance
+
+        stop = start_maintenance(build_download_service(_engine_for(url), settings))
+    yield
+    if stop:
+        stop.set()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.app_name,
     version="1.0.0",
     description="Normalized environmental station data API",

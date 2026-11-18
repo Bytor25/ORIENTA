@@ -23,6 +23,9 @@ from app.auth.store import AdminStore
 from app.config.settings import Settings, get_settings
 from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.db.store import SqlStore, create_engine_from_url
+from app.downloads.captcha import Captcha
+from app.downloads.factory import build_captcha, build_download_service
+from app.downloads.service import DownloadService
 from app.public.repository import SqlPublicRepository
 from app.public.service import PublicService
 from app.stations.broker import BrokerAdmin, LocalBrokerAdmin
@@ -224,3 +227,25 @@ def get_public_service(engine: EngineDep, clock: Annotated[object, Depends(get_c
 
 
 PublicServiceDep = Annotated[PublicService, Depends(get_public_service)]
+
+
+def get_captcha(settings: Annotated[Settings, Depends(get_settings)]) -> Captcha:
+    return build_captcha(settings)
+
+
+def get_download_launcher():
+    """Cómo se ejecuta la generación. ``None`` = un hilo del servidor; las pruebas lo reemplazan."""
+    return None
+
+
+def get_download_service(
+    engine: EngineDep,
+    settings: SettingsDep,
+    clock: Annotated[object, Depends(get_clock)],
+    captcha: Annotated[Captcha, Depends(get_captcha)],
+    launcher: Annotated[object, Depends(get_download_launcher)],
+) -> DownloadService:
+    return build_download_service(engine, settings, clock, captcha, launcher)  # type: ignore[arg-type]
+
+
+DownloadServiceDep = Annotated[DownloadService, Depends(get_download_service)]

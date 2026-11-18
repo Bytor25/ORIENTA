@@ -187,6 +187,43 @@ token_recuperacion = sa.Table(
 )
 sa.Index("ix_token_recuperacion_admin", token_recuperacion.c.administrador_id, token_recuperacion.c.creado_en)
 
+# Generación de archivos de descarga (V-05). La tarea persiste en la base y el archivo vive en disco
+# solo 12 horas (RN-40). Sin historial: de cada persona solo se conserva el último archivo.
+descarga = sa.Table(
+    "descarga",
+    metadata,
+    sa.Column("id", sa.Uuid, primary_key=True),
+    sa.Column("ip_hash", sa.String(64), nullable=False),  # SHA-256 de la IP: no se guarda en claro
+    sa.Column("estado", sa.String(16), nullable=False),  # Validating, Generating, Generated, Error, Canceled
+    sa.Column("formato", sa.String(4), nullable=False),
+    sa.Column("filtros", JSONType, nullable=False),
+    sa.Column("filas_total", sa.Integer, nullable=True),
+    sa.Column("filas_escritas", sa.Integer, nullable=False, server_default="0"),
+    sa.Column("progreso", sa.SmallInteger, nullable=False, server_default="0"),
+    sa.Column("cancelar_solicitada", sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.Column("tamano_bytes", sa.BigInteger, nullable=True),
+    sa.Column("ruta", sa.Text, nullable=True),  # NULL cuando el archivo ya no existe
+    sa.Column("error", sa.Text, nullable=True),
+    sa.Column("creado_en", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("actualizado_en", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("vence_en", sa.DateTime(timezone=True), nullable=True),
+    sa.CheckConstraint(
+        "estado IN ('Validating','Generating','Generated','Error','Canceled')", name="ck_descarga_estado"
+    ),
+)
+sa.Index("ix_descarga_ip", descarga.c.ip_hash, descarga.c.creado_en)
+
+# Solicitudes y descargas por IP, para el límite de uso (RN-40, PA-46).
+descarga_acceso = sa.Table(
+    "descarga_acceso",
+    metadata,
+    sa.Column("id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+    sa.Column("tipo", sa.String(10), nullable=False),  # generar o descargar
+    sa.Column("ip_hash", sa.String(64), nullable=False),
+    sa.Column("ocurrido_en", sa.DateTime(timezone=True), nullable=False),
+)
+sa.Index("ix_descarga_acceso", descarga_acceso.c.tipo, descarga_acceso.c.ip_hash, descarga_acceso.c.ocurrido_en)
+
 # Sesión en el servidor: se puede invalidar al cerrar sesión (RQ-07, RQ-48).
 sesion = sa.Table(
     "sesion",
