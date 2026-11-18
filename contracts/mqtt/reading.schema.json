@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://idi-fr-05.invalid/contracts/mqtt/reading.schema.json",
+  "title": "Mensaje de lectura de una estación (formato base, contrato v1)",
+  "description": "Formato base del mensaje que publica una estación en el tópico idi-fr-05/v1/stations/{station}/readings. Borrador v0.1 pendiente de validación con Ingeniería Electrónica (PA-50). Valida solo la ESTRUCTURA; la plataforma valida además que la estación esté registrada, que los sensores y variables estén asignados, los rangos físicos y la tolerancia de la marca de tiempo.",
+  "type": "object",
+  "required": [
+    "v",
+    "station",
+    "ts",
+    "sensors"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "v": {
+      "description": "Versión del contrato. Debe coincidir con la versión del tópico.",
+      "const": 1
+    },
+    "station": {
+      "description": "Código de la estación. Debe coincidir con el del tópico y con el usuario del bróker.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,31}$"
+    },
+    "ts": {
+      "description": "Marca de tiempo de la lectura puesta por la estación. Formato esperado: ISO 8601 en UTC con sufijo Z, por ejemplo 2026-11-18T14:30:00Z (referencia propuesta, RN-33). El esquema solo exige que sea un texto: la plataforma convierte un formato distinto pero legible y, si no se puede interpretar o está desajustada, usa la hora de recepción y marca la lectura como corregida (no se rechaza el mensaje).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "sensors": {
+      "description": "Lecturas por sensor. La clave es el identificador del sensor en el catálogo.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{1,31}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/sensorReading"
+      }
+    }
+  },
+  "$defs": {
+    "sensorReading": {
+      "description": "Valores de las variables de un sensor. La clave de cada variable es la del catálogo. Un valor null indica que la lectura de esa variable no está disponible (falla del sensor). error_code es opcional y su significado depende de la matriz de códigos de error por sensor (PA-32, pendiente).",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,31}$"
+      },
+      "properties": {
+        "error_code": {
+          "description": "Código de error reportado por el sensor. 0 o ausente significa sin error.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      },
+      "additionalProperties": {
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+# Bróker MQTT para desarrollo local (NO probado: el entorno de escritura no tiene Docker).
+# Solo escucha en 127.0.0.1 y no tiene autenticación.
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: idi-fr-05-mosquitto-dev
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped

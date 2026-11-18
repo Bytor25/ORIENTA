@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "station": "est-002",
+  "ts": "2026-11-18T14:30:30.250Z",
+  "sensors": {
+    "honeywell": { "error_code": 2, "pm10": null, "pm25": null, "pm1": null },
+    "am2305b": { "temperature": 23.8, "humidity": 58.1 }
+  }
+}

@@ -9,3 +9,12 @@ frontend/.next/
 *.tsbuildinfo
 .DS_Store
 frontend/next-env.d.ts
+
+# Credenciales de estaciones y del bróker (nunca al repositorio)
+simulator/credenciales*.json
+simulator/*.pem
+infra/**/passwd
+infra/**/*.pem
+
+# Base de datos local de desarrollo
+backend/dev.db
