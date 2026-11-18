@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
-from typing import Any, Callable, Mapping, Sequence
-from urllib.parse import urlparse
 import re
+from collections.abc import Callable, Mapping, Sequence
+from datetime import date, datetime
+from typing import Any
+from urllib.parse import urlparse
 
 from app.core.exceptions import InvalidValidationError
 
@@ -21,9 +22,7 @@ def sanitize_string(
 ) -> str:
     """Trim and validate a text field."""
     if not isinstance(text, str):
-        raise InvalidValidationError(
-            f"El campo '{field_name}' es obligatorio y debe ser texto."
-        )
+        raise InvalidValidationError(f"El campo '{field_name}' es obligatorio y debe ser texto.")
 
     clean_text = " ".join(text.strip().split())
     if not clean_text and not allow_empty:
@@ -52,14 +51,10 @@ def parse_and_validate_int(
         ) from exc
 
     if min_value is not None and num < min_value:
-        raise InvalidValidationError(
-            f"El campo '{field_name}' no puede ser menor que {min_value}."
-        )
+        raise InvalidValidationError(f"El campo '{field_name}' no puede ser menor que {min_value}.")
 
     if max_value is not None and num > max_value:
-        raise InvalidValidationError(
-            f"El campo '{field_name}' no puede ser mayor que {max_value}."
-        )
+        raise InvalidValidationError(f"El campo '{field_name}' no puede ser mayor que {max_value}.")
 
     return num
 
@@ -79,14 +74,10 @@ def parse_and_validate_float(
         ) from exc
 
     if min_value is not None and num < min_value:
-        raise InvalidValidationError(
-            f"El campo '{field_name}' no puede ser menor que {min_value}."
-        )
+        raise InvalidValidationError(f"El campo '{field_name}' no puede ser menor que {min_value}.")
 
     if max_value is not None and num > max_value:
-        raise InvalidValidationError(
-            f"El campo '{field_name}' no puede ser mayor que {max_value}."
-        )
+        raise InvalidValidationError(f"El campo '{field_name}' no puede ser mayor que {max_value}.")
 
     return num
 
@@ -127,9 +118,7 @@ def parse_and_validate_bool(value: Any, field_name: str) -> bool:
     if isinstance(value, (int, float)):
         if value in (0, 1):
             return bool(value)
-        raise InvalidValidationError(
-            f"El campo '{field_name}' debe ser booleano (true/false)."
-        )
+        raise InvalidValidationError(f"El campo '{field_name}' debe ser booleano (true/false).")
 
     if isinstance(value, str):
         normalized = value.strip().lower()
@@ -138,9 +127,7 @@ def parse_and_validate_bool(value: Any, field_name: str) -> bool:
         if normalized in {"false", "0", "no", "off"}:
             return False
 
-    raise InvalidValidationError(
-        f"El campo '{field_name}' debe ser booleano (true/false)."
-    )
+    raise InvalidValidationError(f"El campo '{field_name}' debe ser booleano (true/false).")
 
 
 def format_date(value: date | datetime | None, output_format: str = "%Y-%m-%d") -> str | None:

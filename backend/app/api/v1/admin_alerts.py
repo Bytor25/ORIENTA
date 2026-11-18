@@ -21,12 +21,23 @@ router = APIRouter(prefix="/admin/alerts", tags=["admin"])
 
 def to_out(a: AlertRecord) -> AlertOut:
     return AlertOut(
-        id=a.id, type=a.type, state=a.state,
-        station=StationRef(id=a.station_id, code=a.station_code, name=a.station_name, deleted=a.station_deleted)
-        if a.station_id is not None and a.station_code is not None else None,
-        sensor=a.sensor, variable=a.variable,
-        administrator=AdminRef(id=a.administrator_id, name=a.administrator_name) if a.administrator_id else None,
-        opened_at=a.opened_at, closed_at=a.closed_at, description=a.description, seen=a.seen,
+        id=a.id,
+        type=a.type,
+        state=a.state,
+        station=StationRef(
+            id=a.station_id, code=a.station_code, name=a.station_name, deleted=a.station_deleted
+        )
+        if a.station_id is not None and a.station_code is not None
+        else None,
+        sensor=a.sensor,
+        variable=a.variable,
+        administrator=AdminRef(id=a.administrator_id, name=a.administrator_name)
+        if a.administrator_id
+        else None,
+        opened_at=a.opened_at,
+        closed_at=a.closed_at,
+        description=a.description,
+        seen=a.seen,
     )
 
 
@@ -46,7 +57,12 @@ def list_alerts(
     page = service.list_alerts(
         admin, AlertFilters(station_id, tuple(state), seen, date_from, date_to), limit, offset
     )
-    return AlertListOut(items=[to_out(a) for a in page.items], total=page.total, limit=page.limit, offset=page.offset)
+    return AlertListOut(
+        items=[to_out(a) for a in page.items],
+        total=page.total,
+        limit=page.limit,
+        offset=page.offset,
+    )
 
 
 @router.get("/unseen-count", response_model=UnseenCountOut)
@@ -59,7 +75,11 @@ def unseen_count(admin: AdminDep, service: AlertServiceDep) -> UnseenCountOut:
 def alert_detail(alert_id: int, admin: AdminDep, service: AlertServiceDep) -> AlertDetailOut:
     """Detalle (V-17). Abrirlo la marca como vista para mí (RF-161)."""
     detail = service.detail(admin, alert_id)
-    return AlertDetailOut(**to_out(detail.alert).model_dump(), evidence_table=detail.evidence_table, extra=detail.extra)
+    return AlertDetailOut(
+        **to_out(detail.alert).model_dump(),
+        evidence_table=detail.evidence_table,
+        extra=detail.extra,
+    )
 
 
 @router.put("/{alert_id}/seen", response_model=SeenIn)

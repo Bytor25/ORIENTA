@@ -23,12 +23,13 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime, timezone
-from typing import Callable, Protocol
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Protocol
 
 from app.auth.service import AdminPrincipal
 from app.core.exceptions import InvalidValidationError, ResourceNotFoundError
-from app.ingestion.models import AlertKind, StationState
+from app.ingestion.models import AlertKind
 from app.stations import state_machine as sm
 from app.stations.broker import BrokerAdmin, StationCredentials
 from app.stations.models import (
@@ -52,7 +53,9 @@ MAX_REASON = 1000
 
 
 class AlertEvents(Protocol):
-    def record_event(self, kind: AlertKind, station_id: int | None, admin_id, description: str) -> None: ...
+    def record_event(
+        self, kind: AlertKind, station_id: int | None, admin_id, description: str
+    ) -> None: ...
 
 
 class PasswordVerifier(Protocol):
@@ -67,7 +70,7 @@ class StationAdminService:
         events: AlertEvents,
         passwords: PasswordVerifier,
         area: AreaBounds | None = None,
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._repo = repository
         self._broker = broker
@@ -78,9 +81,14 @@ class StationAdminService:
 
     # -- validación -------------------------------------------------------------
 
-    def _check_location(self, report: ValidationReport, latitude: float | None, longitude: float | None) -> None:
+    def _check_location(
+        self, report: ValidationReport, latitude: float | None, longitude: float | None
+    ) -> None:
         if latitude is None or longitude is None:
-            report.add("location", "La ubicación es obligatoria (dirección, coordenadas o punto en el mapa)")
+            report.add(
+                "location",
+                "La ubicación es obligatoria (dirección, coordenadas o punto en el mapa)",
+            )
             return
         if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
             report.add("location", "Las coordenadas están fuera de rango")
@@ -102,19 +110,26 @@ class StationAdminService:
         elif len(name) > MAX_NAME:
             report.add("name", f"El nombre no puede pasar de {MAX_NAME} caracteres")
         if data.description and len(data.description) > MAX_DESCRIPTION:
-            report.add("description", f"La descripción no puede pasar de {MAX_DESCRIPTION} caracteres")
+            report.add(
+                "description", f"La descripción no puede pasar de {MAX_DESCRIPTION} caracteres"
+            )
         if data.address and len(data.address) > MAX_ADDRESS:
             report.add("address", f"La dirección no puede pasar de {MAX_ADDRESS} caracteres")
         self._check_location(report, data.latitude, data.longitude)
         if data.network != "wifi":
-            report.add("network", "En la primera fase todas las estaciones usan WiFi (LoRa llega en fases futuras)")
+            report.add(
+                "network",
+                "En la primera fase todas las estaciones usan WiFi (LoRa llega en fases futuras)",
+            )
         sensors = list(dict.fromkeys(data.sensors or []))  # sin repetidos, conserva el orden
         if not sensors:
             report.add("sensors", "Seleccione al menos un sensor")
         else:
             unknown = self._repo.unknown_sensors(sensors)
             if unknown:
-                report.add("sensors", f"Sensores que no existen en el catálogo: {', '.join(unknown)}")
+                report.add(
+                    "sensors", f"Sensores que no existen en el catálogo: {', '.join(unknown)}"
+                )
         code = data.code
         if code is not None:
             if not CODE_PATTERN.match(code):
@@ -129,10 +144,16 @@ class StationAdminService:
         credentials = self._broker.create_credentials(code)
         try:
             record = self._repo.create(
-                code=code, name=name, description=(data.description or "").strip() or None,
-                address=(data.address or "").strip() or None, latitude=data.latitude,
-                longitude=data.longitude, sensors=sensors, created_by=admin.id,
-                credential_user=credentials.username, credential_synced=credentials.broker_synced,
+                code=code,
+                name=name,
+                description=(data.description or "").strip() or None,
+                address=(data.address or "").strip() or None,
+                latitude=data.latitude,
+                longitude=data.longitude,
+                sensors=sensors,
+                created_by=admin.id,
+                credential_user=credentials.username,
+                credential_synced=credentials.broker_synced,
                 now=self._now(),
             )
         except Exception:
@@ -161,7 +182,9 @@ class StationAdminService:
 
     # -- editar ------------------------------------------------------------------------
 
-    def update(self, admin: AdminPrincipal, station_id: int, changes: StationChanges) -> StationRecord:
+    def update(
+        self, admin: AdminPrincipal, station_id: int, changes: StationChanges
+    ) -> StationRecord:
         current = self.get(station_id)
         report = ValidationReport()
         values: dict = {}
@@ -175,7 +198,9 @@ class StationAdminService:
                 values["nombre"] = name
         if changes.description is not None:
             if len(changes.description) > MAX_DESCRIPTION:
-                report.add("description", f"La descripción no puede pasar de {MAX_DESCRIPTION} caracteres")
+                report.add(
+                    "description", f"La descripción no puede pasar de {MAX_DESCRIPTION} caracteres"
+                )
             else:
                 values["descripcion"] = changes.description.strip() or None
         if changes.address is not None:
@@ -205,7 +230,9 @@ class StationAdminService:
         record = self._repo.transition(station_id, current.state, target)
         self._broker.suspend(record.code)  # RN-38: deja de aceptar sus mensajes
         self._events.record_event(
-            AlertKind.STATION_DISABLED, station_id, admin.id,
+            AlertKind.STATION_DISABLED,
+            station_id,
+            admin.id,
             f"Se deshabilitó la estación {record.code}" + (" y se ocultó del mapa" if hide else ""),
         )
         return record
@@ -216,7 +243,10 @@ class StationAdminService:
         record = self._repo.transition(station_id, current.state, target)
         self._broker.resume(record.code)
         self._events.record_event(
-            AlertKind.STATION_ENABLED, station_id, admin.id, f"Se habilitó la estación {record.code}"
+            AlertKind.STATION_ENABLED,
+            station_id,
+            admin.id,
+            f"Se habilitó la estación {record.code}",
         )
         return record
 
@@ -225,14 +255,18 @@ class StationAdminService:
         target = sm.after_show(current.state)
         record = self._repo.transition(station_id, current.state, target)
         self._events.record_event(
-            AlertKind.STATION_SHOWN, station_id, admin.id,
+            AlertKind.STATION_SHOWN,
+            station_id,
+            admin.id,
             f"Se mostró en el mapa la estación {record.code} (sigue deshabilitada)",
         )
         return record
 
     # -- eliminar -----------------------------------------------------------------------
 
-    def delete(self, admin: AdminPrincipal, station_id: int, reason: str, password: str) -> StationRecord:
+    def delete(
+        self, admin: AdminPrincipal, station_id: int, reason: str, password: str
+    ) -> StationRecord:
         report = ValidationReport()
         reason = (reason or "").strip()
         if not reason:
@@ -245,10 +279,14 @@ class StationAdminService:
         current = self.get(station_id)
         target = sm.after_delete(current.state)
         if not self._passwords.verify_password(admin.id, password):
-            raise InvalidValidationError("Contraseña incorrecta", {"fields": {"password": "Contraseña incorrecta"}})
+            raise InvalidValidationError(
+                "Contraseña incorrecta", {"fields": {"password": "Contraseña incorrecta"}}
+            )
         now = self._now()
         record = self._repo.transition(
-            station_id, current.state, target,
+            station_id,
+            current.state,
+            target,
             {"eliminada_en": now, "eliminada_por": admin.id, "motivo_eliminacion": reason},
         )
         # Los datos históricos se conservan (RN-04); solo se retira el acceso al bróker.
@@ -261,18 +299,27 @@ class StationAdminService:
 
     # -- regenerar credenciales (V-28) ---------------------------------------------------
 
-    def regenerate_credentials(self, admin: AdminPrincipal, station_id: int, password: str) -> StationCredentials:
+    def regenerate_credentials(
+        self, admin: AdminPrincipal, station_id: int, password: str
+    ) -> StationCredentials:
         """Genera credenciales nuevas; las anteriores dejan de funcionar de inmediato
         (RF-271). Exige la contraseña del administrador y las muestra una sola vez."""
         if not password:
-            raise InvalidValidationError("La contraseña es obligatoria", {"fields": {"password": "La contraseña es obligatoria"}})
+            raise InvalidValidationError(
+                "La contraseña es obligatoria",
+                {"fields": {"password": "La contraseña es obligatoria"}},
+            )
         current = self.get(station_id)
         if not self._passwords.verify_password(admin.id, password):
-            raise InvalidValidationError("Contraseña incorrecta", {"fields": {"password": "Contraseña incorrecta"}})
+            raise InvalidValidationError(
+                "Contraseña incorrecta", {"fields": {"password": "Contraseña incorrecta"}}
+            )
         credentials = self._broker.regenerate_credentials(current.code)
         self._repo.mark_credential_regenerated(station_id, credentials.broker_synced, self._now())
         self._events.record_event(
-            AlertKind.STATION_CREDENTIALS, station_id, admin.id,
+            AlertKind.STATION_CREDENTIALS,
+            station_id,
+            admin.id,
             f"Se regeneraron las credenciales de la estación {current.code}",
         )
         return credentials

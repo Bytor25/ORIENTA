@@ -14,20 +14,33 @@ import { formatDate, formatNumber } from "@/lib/utils";
 import type { CatalogSensor } from "@/types/public";
 
 export function StationDetailClient({ id }: { id: string }) {
-  const { data: station, error, stale, hasData } = useAutoRefresh(
-    (signal) => publicApi.station(id, signal),
-    [id],
-  );
+  const {
+    data: station,
+    error,
+    stale,
+    hasData,
+  } = useAutoRefresh((signal) => publicApi.station(id, signal), [id]);
   const [catalog, setCatalog] = useState<CatalogSensor[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
-    publicApi.catalog(controller.signal).then(setCatalog).catch(() => undefined);
+    publicApi
+      .catalog(controller.signal)
+      .then(setCatalog)
+      .catch(() => undefined);
     return () => controller.abort();
   }, []);
 
   if (!hasData && error) {
-    return <ErrorState message={error === "Estación no encontrada" ? "Esta estación no existe o no está disponible." : error} />;
+    return (
+      <ErrorState
+        message={
+          error === "Estación no encontrada"
+            ? "Esta estación no existe o no está disponible."
+            : error
+        }
+      />
+    );
   }
   if (!station) return <LoadingState label="Consultando estación…" />;
 
@@ -43,13 +56,22 @@ export function StationDetailClient({ id }: { id: string }) {
           <p className="mt-2 flex items-center gap-2 text-sm text-slate-500">
             <MapPin size={15} />
             {station.address ?? "Sin dirección registrada"}
-            {hasLocation && <> · {station.latitude}, {station.longitude}</>}
+            {hasLocation && (
+              <>
+                {" "}
+                · {station.latitude}, {station.longitude}
+              </>
+            )}
           </p>
-          {station.description && <p className="mt-2 max-w-2xl text-sm text-slate-600">{station.description}</p>}
+          {station.description && (
+            <p className="mt-2 max-w-2xl text-sm text-slate-600">{station.description}</p>
+          )}
         </div>
         <div className="flex items-center gap-3">
           <StationBadge state={station.state} level={station.alert_level} />
-          <span className="text-xs text-slate-500">Último envío: {formatDate(station.last_message_at)}</span>
+          <span className="text-xs text-slate-500">
+            Último envío: {formatDate(station.last_message_at)}
+          </span>
         </div>
       </header>
 
@@ -62,7 +84,9 @@ export function StationDetailClient({ id }: { id: string }) {
       {station.alerts.length > 0 && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Variables en alerta:{" "}
-          {station.alerts.map((a) => `${a.variable} (${a.level === "Critical" ? "crítica" : "advertencia"})`).join(", ")}
+          {station.alerts
+            .map((a) => `${a.variable} (${a.level === "Critical" ? "crítica" : "advertencia"})`)
+            .join(", ")}
         </p>
       )}
 
@@ -78,10 +102,14 @@ export function StationDetailClient({ id }: { id: string }) {
             ) : (
               <dl className="mt-3 space-y-1.5">
                 {sensor.values.map((v) => (
-                  <div key={v.variable} className="flex items-baseline justify-between gap-3 text-sm">
+                  <div
+                    key={v.variable}
+                    className="flex items-baseline justify-between gap-3 text-sm"
+                  >
                     <dt className="text-slate-500">{v.name}</dt>
                     <dd className="font-semibold">
-                      {formatNumber(v.value)} <small className="font-normal text-slate-400">{v.unit}</small>
+                      {formatNumber(v.value)}{" "}
+                      <small className="font-normal text-slate-400">{v.unit}</small>
                     </dd>
                   </div>
                 ))}

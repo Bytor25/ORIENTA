@@ -70,3 +70,11 @@ class TooManyAttemptsError(AppBaseException):
             status_code=429,
         )
         self.retry_after_seconds = retry_after_seconds
+
+
+class RateLimitedError(AppBaseException):
+    """Se superó el límite de uso: responde 429 con ``Retry-After``."""
+
+    def __init__(self, message: str, retry_after_seconds: int) -> None:
+        super().__init__(message, status_code=429)
+        self.retry_after_seconds = retry_after_seconds

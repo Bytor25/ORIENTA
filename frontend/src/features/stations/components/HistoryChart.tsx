@@ -2,7 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from "recharts";
 import { publicApi } from "@/api/services/public";
 import { Card } from "@/components/ui/card";
@@ -17,7 +24,16 @@ const RANGES: { key: RangeKey; label: string }[] = [
   { key: "1y", label: "Año" },
   { key: "2y", label: "2 años" },
 ];
-const COLORS = ["#128267", "#4d8ed9", "#e08a1e", "#8e5bd9", "#d9534f", "#2fa5a5", "#7a8b2e", "#b0527d"];
+const COLORS = [
+  "#128267",
+  "#4d8ed9",
+  "#e08a1e",
+  "#8e5bd9",
+  "#d9534f",
+  "#2fa5a5",
+  "#7a8b2e",
+  "#b0527d",
+];
 
 const TIME_ZONE = "America/Bogota";
 
@@ -27,7 +43,11 @@ function label(ms: number, rangeKey: RangeKey) {
     timeZone: TIME_ZONE,
     day: "2-digit",
     month: "short",
-    ...(rangeKey === "24h" ? { hour: "2-digit", minute: "2-digit" } : long ? { year: "2-digit" } : { hour: "2-digit" }),
+    ...(rangeKey === "24h"
+      ? { hour: "2-digit", minute: "2-digit" }
+      : long
+        ? { year: "2-digit" }
+        : { hour: "2-digit" }),
   }).format(new Date(ms));
 }
 
@@ -63,19 +83,22 @@ export function HistoryChart({
   const [variableKey, setVariableKey] = useState("");
   const [range, setRange] = useState<RangeKey>("24h");
   const [picked, setPicked] = useState<string[]>([]);
-  const [lines, setLines] = useState<ChartLine[]>();
-  const [error, setError] = useState("");
+  const [result, setResult] = useState<{ key: string; lines?: ChartLine[]; error?: string }>();
 
   const sensor = stationSensors.find((s) => s.key === sensorKey) ?? stationSensors[0];
   const variables = sensor?.variables ?? [];
   // Por defecto PM2.5 si el sensor lo mide: es la variable principal de calidad del aire.
   const variable =
-    variables.find((v) => v.key === variableKey) ?? variables.find((v) => v.key === "pm25") ?? variables[0];
+    variables.find((v) => v.key === variableKey) ??
+    variables.find((v) => v.key === "pm25") ??
+    variables[0];
 
   // Variables que más de un sensor de la estación mide: las únicas comparables.
   const shared = useMemo(() => {
     const count = new Map<string, number>();
-    stationSensors.forEach((s) => s.variables.forEach((v) => count.set(v.key, (count.get(v.key) ?? 0) + 1)));
+    stationSensors.forEach((s) =>
+      s.variables.forEach((v) => count.set(v.key, (count.get(v.key) ?? 0) + 1)),
+    );
     const seen = new Map<string, CatalogSensor["variables"][number]>();
     stationSensors.forEach((s) =>
       s.variables.forEach((v) => {
@@ -91,16 +114,23 @@ export function HistoryChart({
   const activeVariable = comparing ? compareVariable : variable;
 
   const codes = fixedStation ? [fixedStation] : picked.length ? picked : undefined;
+  const requestKey = JSON.stringify([sensor?.key, activeVariable?.key, range, comparing, codes]);
+  // El resultado vale solo para la petición que lo produjo: al cambiar un filtro se vuelve a cargar.
+  const lines = result?.key === requestKey ? result.lines : undefined;
+  const error = result?.key === requestKey ? (result.error ?? "") : "";
 
   useEffect(() => {
     if (!activeVariable || !sensor) return;
     const controller = new AbortController();
-    setLines(undefined);
-    setError("");
-    const sensorsToLoad = comparing ? stationSensors.filter((s) => s.variables.some((v) => v.key === activeVariable.key)) : [sensor];
+    const sensorsToLoad = comparing
+      ? stationSensors.filter((s) => s.variables.some((v) => v.key === activeVariable.key))
+      : [sensor];
     Promise.all(
       sensorsToLoad.map((s) =>
-        publicApi.series({ sensor: s.key, variable: activeVariable.key, range, stations: codes }, controller.signal),
+        publicApi.series(
+          { sensor: s.key, variable: activeVariable.key, range, stations: codes },
+          controller.signal,
+        ),
       ),
     )
       .then((responses) => {
@@ -117,14 +147,14 @@ export function HistoryChart({
             });
           }),
         );
-        setLines(result);
+        setResult({ key: requestKey, lines: result });
       })
       .catch((e: Error) => {
-        if (e.name !== "AbortError") setError(e.message);
+        if (e.name !== "AbortError") setResult({ key: requestKey, error: e.message });
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sensor?.key, activeVariable?.key, range, comparing, codes?.join(",")]);
+  }, [requestKey]);
 
   // Una fila por instante; los intervalos sin datos quedan en null y se ven como hueco (no se interpola).
   const data = useMemo(() => {
@@ -137,7 +167,8 @@ export function HistoryChart({
       line.response.series[0].points.forEach((p) => {
         const t = new Date(p.time).getTime();
         // Si falta más de un intervalo, se inserta un vacío para que la línea se corte.
-        if (previous !== undefined && t - previous > step * 1.5) put(previous + step, line.id, null);
+        if (previous !== undefined && t - previous > step * 1.5)
+          put(previous + step, line.id, null);
         put(t, line.id, p.average);
         previous = t;
       });
@@ -154,7 +185,11 @@ export function HistoryChart({
 
         {canCompare && (
           <label className="flex items-center gap-2 text-xs text-slate-600">
-            <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={compare}
+              onChange={(e) => setCompare(e.target.checked)}
+            />
             Comparar sensores
           </label>
         )}
@@ -165,9 +200,16 @@ export function HistoryChart({
             <select
               className="mt-1 block rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm"
               value={sensor?.key ?? ""}
-              onChange={(e) => { setSensorKey(e.target.value); setVariableKey(""); }}
+              onChange={(e) => {
+                setSensorKey(e.target.value);
+                setVariableKey("");
+              }}
             >
-              {stationSensors.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
+              {stationSensors.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.name}
+                </option>
+              ))}
             </select>
           </label>
         )}
@@ -180,7 +222,9 @@ export function HistoryChart({
             onChange={(e) => setVariableKey(e.target.value)}
           >
             {(comparing ? shared : variables).map((v) => (
-              <option key={v.key} value={v.key}>{v.name} ({v.unit})</option>
+              <option key={v.key} value={v.key}>
+                {v.name} ({v.unit})
+              </option>
             ))}
           </select>
         </label>
@@ -196,9 +240,15 @@ export function HistoryChart({
               onChange={(e) => setPicked([...e.target.selectedOptions].map((o) => o.value))}
               aria-describedby="stations-hint"
             >
-              {stations.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
+              {stations.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.name}
+                </option>
+              ))}
             </select>
-            <span id="stations-hint" className="block text-[10px]">Sin selección: todas</span>
+            <span id="stations-hint" className="block text-[10px]">
+              Sin selección: todas
+            </span>
           </label>
         )}
       </div>

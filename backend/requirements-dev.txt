@@ -1,0 +1,7 @@
+-r requirements.txt
+# Herramientas de calidad que usan el pipeline (azure-pipelines.yml) y los desarrolladores.
+pytest==8.4.1
+pytest-asyncio==1.1.0
+ruff==0.17.5
+pytest-cov==7.1.0
+pip-audit>=2.7

@@ -21,14 +21,14 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Mapping
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 from jsonschema import Draft202012Validator
 
 from app.formats.interpreter import interpret
-from app.ingestion.mqtt_client import IncomingMessage
 from app.ingestion.models import (
     AlertKind,
     AlertLevel,
@@ -41,6 +41,7 @@ from app.ingestion.models import (
     Threshold,
     VariableLimits,
 )
+from app.ingestion.mqtt_client import IncomingMessage
 from app.ingestion.ports import AlertEpisodes, IngestionStore, StationDirectory
 from app.ingestion.states import compute_station_state
 from app.ingestion.thresholds import level_for, station_alert_level
@@ -92,15 +93,23 @@ class IngestionPipeline:
         station = self._directory.get_station(message.station)
         if station is None:
             self._store.record_rejection(
-                message.station, None, message.received_at,
-                Reason.STATION_NOT_REGISTERED, _fragment(message.payload), message.topic,
+                message.station,
+                None,
+                message.received_at,
+                Reason.STATION_NOT_REGISTERED,
+                _fragment(message.payload),
+                message.topic,
             )
             return ProcessingResult(Outcome.REJECTED, Reason.STATION_NOT_REGISTERED)
         if not station.listening:
             # RN-38: no se almacenan sus datos ni se generan alertas.
             self._store.record_rejection(
-                message.station, station.id, message.received_at,
-                Reason.STATION_NOT_LISTENING, _fragment(message.payload), message.topic,
+                message.station,
+                station.id,
+                message.received_at,
+                Reason.STATION_NOT_LISTENING,
+                _fragment(message.payload),
+                message.topic,
             )
             return ProcessingResult(Outcome.REJECTED, Reason.STATION_NOT_LISTENING)
 
@@ -108,11 +117,13 @@ class IngestionPipeline:
         if failure is not None:
             reason, detail = failure
             return self._reject(message, station, reason, detail)
-        assert data is not None
+        assert data is not None  # noqa: S101
 
         if data["station"] != message.station:
             return self._reject(
-                message, station, Reason.IDENTITY_MISMATCH,
+                message,
+                station,
+                Reason.IDENTITY_MISMATCH,
                 f"el mensaje dice {data['station']!r} y el tópico {message.station!r}",
             )
         return self._process(message, station, data)
@@ -123,7 +134,10 @@ class IngestionPipeline:
         self, message: IncomingMessage, station: StationInfo
     ) -> tuple[dict | None, tuple[Reason, str] | None]:
         if len(message.payload) > self._max_bytes:
-            return None, (Reason.TOO_LARGE, f"{len(message.payload)} bytes (máximo {self._max_bytes})")
+            return None, (
+                Reason.TOO_LARGE,
+                f"{len(message.payload)} bytes (máximo {self._max_bytes})",
+            )
         try:
             data = json.loads(message.payload.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -136,9 +150,15 @@ class IngestionPipeline:
             interpretation = interpret(station.format, data, message.station or "")
             data = interpretation.message
             if not data["sensors"]:
-                detail = f"el formato '{station.format_name}' no encontró ningún valor en el mensaje"
+                detail = (
+                    f"el formato '{station.format_name}' no encontró ningún valor en el mensaje"
+                )
                 if interpretation.missing:
-                    detail += " (faltan: " + ", ".join(path for _, _, path in interpretation.missing[:5]) + ")"
+                    detail += (
+                        " (faltan: "
+                        + ", ".join(path for _, _, path in interpretation.missing[:5])
+                        + ")"
+                    )
                 if interpretation.problems:
                     detail += "; " + "; ".join(interpretation.problems[:3])
                 return None, (Reason.SCHEMA_INVALID, detail)
@@ -154,12 +174,17 @@ class IngestionPipeline:
     ) -> ProcessingResult:
         fragment = _fragment(message.payload)
         self._store.record_rejection(
-            station.code, station.id, message.received_at, f"{reason}: {detail}",
-            fragment, message.topic,
+            station.code,
+            station.id,
+            message.received_at,
+            f"{reason}: {detail}",
+            fragment,
+            message.topic,
         )
         self._store.record_reception(station.id, message.received_at, False, False)
         self._alerts.open_episode(
-            AlertKind.INVALID_MESSAGE, station.id,
+            AlertKind.INVALID_MESSAGE,
+            station.id,
             f"Mensaje rechazado de {station.code}: {detail}",
             {"reason": str(reason), "fragment": fragment[:200]},
         )
@@ -182,15 +207,15 @@ class IngestionPipeline:
                 continue
             kept[sensor] = {}
             for variable, value in values.items():
-                if variable == "error_code":
-                    kept[sensor][variable] = value
-                elif variable in assigned:
+                if variable == "error_code" or variable in assigned:
                     kept[sensor][variable] = value
                 else:
                     dropped.append(f"{sensor}.{variable}")
         if not kept:
             return self._reject(
-                message, station, Reason.NO_ASSIGNED_SENSORS,
+                message,
+                station,
+                Reason.NO_ASSIGNED_SENSORS,
                 f"ningún sensor asignado a la estación; descartados: {sorted(dropped)}",
             )
 
@@ -212,7 +237,9 @@ class IngestionPipeline:
                     sensor_failed = True  # no entrega la variable
                     continue
                 # El rango del sensor tiene prioridad sobre el de la variable (V-25).
-                rule: VariableLimits = limits.get((sensor, variable)) or limits.get(variable) or VariableLimits()
+                rule: VariableLimits = (
+                    limits.get((sensor, variable)) or limits.get(variable) or VariableLimits()
+                )
                 if value in rule.sentinels:
                     sensor_failed = True  # valor centinela = falla (PA-32)
                     continue
@@ -223,7 +250,11 @@ class IngestionPipeline:
                     continue  # regla provisional: no se almacena (PC-09)
                 rows.append(
                     ReadingRow(
-                        station.id, sensor, variable, stamp.instant, float(value),
+                        station.id,
+                        sensor,
+                        variable,
+                        stamp.instant,
+                        float(value),
                         corrected=stamp.corrected,
                     )
                 )
@@ -257,7 +288,10 @@ class IngestionPipeline:
         self._store.record_reception(station.id, received_at, stamp.corrected, True)
         state = compute_station_state(sensor_states.values(), has_data=True)
         self._store.update_station(
-            station.id, state=state, last_message_at=received_at, sensor_states=sensor_states,
+            station.id,
+            state=state,
+            last_message_at=received_at,
+            sensor_states=sensor_states,
             alert_level=alert_level,
         )
         self._sync_threshold_alerts(station, row_levels)
@@ -265,9 +299,11 @@ class IngestionPipeline:
         # Alertas por episodio.
         if stamp.corrected:
             self._alerts.open_episode(
-                AlertKind.INVALID_TIMESTAMP, station.id,
+                AlertKind.INVALID_TIMESTAMP,
+                station.id,
                 f"Marca de tiempo inválida en {station.code}: {stamp.raw!r} ({stamp.reason}); "
-                "se usó la hora de recepción" if stamp.reason != "converted"
+                "se usó la hora de recepción"
+                if stamp.reason != "converted"
                 else f"Marca de tiempo en formato distinto en {station.code}: {stamp.raw!r}; se convirtió",
                 {"received_ts": stamp.raw, "reason": stamp.reason},
             )
@@ -277,18 +313,27 @@ class IngestionPipeline:
         problems = dropped or out_of_range
         if dropped:
             self._store.record_rejection(
-                station.code, station.id, received_at,
-                f"{Reason.UNASSIGNED_SENSORS}: {sorted(dropped)}", _fragment(message.payload), message.topic,
+                station.code,
+                station.id,
+                received_at,
+                f"{Reason.UNASSIGNED_SENSORS}: {sorted(dropped)}",
+                _fragment(message.payload),
+                message.topic,
             )
         if out_of_range:
             self._store.record_rejection(
-                station.code, station.id, received_at,
-                f"{Reason.OUT_OF_RANGE}: {sorted(out_of_range)}", _fragment(message.payload), message.topic,
+                station.code,
+                station.id,
+                received_at,
+                f"{Reason.OUT_OF_RANGE}: {sorted(out_of_range)}",
+                _fragment(message.payload),
+                message.topic,
             )
         if dropped:
             self._alerts.open_episode(
-                AlertKind.INVALID_MESSAGE, station.id,
-                f"{station.code} envió sensores o variables no asignados: {", ".join(sorted(dropped))}",
+                AlertKind.INVALID_MESSAGE,
+                station.id,
+                f"{station.code} envió sensores o variables no asignados: {', '.join(sorted(dropped))}",
                 {"reason": str(Reason.UNASSIGNED_SENSORS), "dropped": sorted(dropped)},
             )
         elif not problems:
@@ -299,7 +344,9 @@ class IngestionPipeline:
 
         return ProcessingResult(
             Outcome.ACCEPTED,
-            reason=Reason.UNASSIGNED_SENSORS if dropped else (Reason.OUT_OF_RANGE if out_of_range else None),
+            reason=Reason.UNASSIGNED_SENSORS
+            if dropped
+            else (Reason.OUT_OF_RANGE if out_of_range else None),
             stored=len(rows),
             corrected=stamp.corrected,
             dropped=tuple(sorted(dropped)),
@@ -325,13 +372,18 @@ class IngestionPipeline:
             if open_levels.get(key) == level:
                 continue  # nada cambió
             if level is None:
-                self._alerts.sync_threshold_alert(station.id, row.sensor, row.variable, None, "", lambda: {})
+                self._alerts.sync_threshold_alert(
+                    station.id, row.sensor, row.variable, None, "", lambda: {}
+                )
                 continue
-            assert threshold is not None
+            assert threshold is not None  # noqa: S101
             limit = threshold.critical if level is AlertLevel.CRITICAL else threshold.warning
             name = "crítico" if level is AlertLevel.CRITICAL else "de advertencia"
             self._alerts.sync_threshold_alert(
-                station.id, row.sensor, row.variable, level,
+                station.id,
+                row.sensor,
+                row.variable,
+                level,
                 f"{row.variable} del sensor {row.sensor} en {station.code}: {row.value:g} supera el umbral {name} ({limit:g})",
                 lambda r=row, t=threshold, lv=level: self._threshold_evidence(station, r, t, lv),
             )
@@ -342,11 +394,20 @@ class IngestionPipeline:
         """Foto fija de los últimos 10 registros del sensor en la banda de la alerta (RQ-76, V-17):
         entre el umbral de advertencia y el crítico (*Warning*) o sobre el crítico (*Critical*)."""
         above, up_to = (
-            (threshold.warning, threshold.critical) if level is AlertLevel.WARNING else (threshold.critical, None)
+            (threshold.warning, threshold.critical)
+            if level is AlertLevel.WARNING
+            else (threshold.critical, None)
         )
-        readings = self._store.recent_readings(station.id, row.sensor, row.variable, above, up_to, 10)
+        readings = self._store.recent_readings(
+            station.id, row.sensor, row.variable, above, up_to, 10
+        )
         return {
-            "sensor": row.sensor, "variable": row.variable, "level": level.value, "value": row.value,
+            "sensor": row.sensor,
+            "variable": row.variable,
+            "level": level.value,
+            "value": row.value,
             "threshold": threshold.critical if level is AlertLevel.CRITICAL else threshold.warning,
-            "readings": [{"time": instant.isoformat(), "value": value} for instant, value in readings],
+            "readings": [
+                {"time": instant.isoformat(), "value": value} for instant, value in readings
+            ],
         }

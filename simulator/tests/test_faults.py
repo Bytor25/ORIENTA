@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -12,7 +12,7 @@ from idi_simulator.faults import (
 )
 from idi_simulator.payloads import SimStation
 
-NOW = datetime(2026, 11, 18, 14, 30, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 18, 14, 30, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -94,9 +94,9 @@ def test_bad_timestamp_future_and_past_are_far_from_now(message):
 
 def test_bad_timestamp_cycles_variants_when_none_is_given(message):
     seen = {
-        json.loads(
-            apply_faults(message, [parse_fault("est-001:bad_timestamp")], tick, NOW)[0]
-        )["ts"]
+        json.loads(apply_faults(message, [parse_fault("est-001:bad_timestamp")], tick, NOW)[0])[
+            "ts"
+        ]
         for tick in range(len(BAD_TIMESTAMP_VARIANTS))
     }
     assert len(seen) == len(BAD_TIMESTAMP_VARIANTS)

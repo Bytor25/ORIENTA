@@ -9,7 +9,7 @@ mismos para cualquier formato.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from app.formats.definition import FormatDefinition
@@ -23,7 +23,9 @@ class Interpretation:
     message: dict[str, Any]  # mensaje normalizado del contrato v1
     station_found: bool
     timestamp_raw: str
-    recognized: list[tuple[str, str, float | None]] = field(default_factory=list)  # sensor, variable, valor
+    recognized: list[tuple[str, str, float | None]] = field(
+        default_factory=list
+    )  # sensor, variable, valor
     missing: list[tuple[str, str, str]] = field(default_factory=list)  # sensor, variable, ruta
     problems: list[str] = field(default_factory=list)
 
@@ -36,7 +38,7 @@ def _timestamp_text(value: Any, fmt: str) -> str:
     text = str(value).strip()
     if fmt != "auto":
         try:  # el patrón indicado manda; sin zona horaria se toma como UTC
-            parsed = datetime.strptime(text, fmt).replace(tzinfo=timezone.utc)
+            parsed = datetime.strptime(text, fmt).replace(tzinfo=UTC)
             return parsed.strftime("%Y-%m-%dT%H:%M:%SZ")
         except ValueError:
             return text  # queda ilegible y la plataforma la corrige
@@ -75,7 +77,9 @@ def interpret(definition: FormatDefinition, data: Any, topic_station: str) -> In
     # Marca de tiempo.
     found, value = extract(data, definition.timestamp_segments)
     if not found:
-        result.problems.append(f"no se encontró la marca de tiempo en '{definition.timestamp_path}'")
+        result.problems.append(
+            f"no se encontró la marca de tiempo en '{definition.timestamp_path}'"
+        )
     result.timestamp_raw = _timestamp_text(value if found else None, definition.timestamp_format)
 
     # Valores.
@@ -98,7 +102,9 @@ def interpret(definition: FormatDefinition, data: Any, topic_station: str) -> In
             continue
         ok, number, problem = _number(value)
         if not ok or number is None or number < 0 or not float(number).is_integer():
-            result.problems.append(f"{rule.sensor} código de error ('{rule.path}'): debe ser un entero mayor o igual a 0")
+            result.problems.append(
+                f"{rule.sensor} código de error ('{rule.path}'): debe ser un entero mayor o igual a 0"
+            )
             continue
         sensors.setdefault(rule.sensor, {})["error_code"] = int(number)
 

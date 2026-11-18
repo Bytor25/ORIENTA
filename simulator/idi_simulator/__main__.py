@@ -23,7 +23,9 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument("--host", default="localhost", help="bróker MQTT (def.: localhost)")
-    parser.add_argument("--port", type=int, default=1883, help="puerto (def.: 1883; con TLS use 8883)")
+    parser.add_argument(
+        "--port", type=int, default=1883, help="puerto (def.: 1883; con TLS use 8883)"
+    )
     parser.add_argument("--tls", action="store_true", help="conectar con TLS")
     parser.add_argument("--cafile", help="certificado de la autoridad (CA) para TLS")
     parser.add_argument(
@@ -31,7 +33,9 @@ def build_parser() -> argparse.ArgumentParser:
         help='JSON {"est-001": {"username": "...", "password": "..."}}; no pase contraseñas por la línea de comandos',
     )
     parser.add_argument("--stations", type=int, default=5, help="número de estaciones (def.: 5)")
-    parser.add_argument("--station-codes", nargs="+", help="códigos de estación (reemplaza --stations)")
+    parser.add_argument(
+        "--station-codes", nargs="+", help="códigos de estación (reemplaza --stations)"
+    )
     parser.add_argument(
         "--sensors",
         nargs="+",
@@ -62,7 +66,9 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="VARIABLE=VALOR[@ESTACION]",
         help="fija el valor de una variable (por ejemplo pm25=80) para superar un umbral. Repetible",
     )
-    parser.add_argument("--dry-run", action="store_true", help="imprimir los mensajes en lugar de publicarlos")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="imprimir los mensajes en lugar de publicarlos"
+    )
     parser.add_argument("--qos", type=int, choices=(0, 1), default=1)
     parser.add_argument("-v", "--verbose", action="store_true")
     return parser
@@ -94,9 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     try:
         codes = args.station_codes or default_station_codes(args.stations)
-        stations = [
-            SimStation(code, tuple(args.sensors), seed=args.seed) for code in codes
-        ]
+        stations = [SimStation(code, tuple(args.sensors), seed=args.seed) for code in codes]
         _apply_overrides(stations, args.override)
         faults = [parse_fault(spec) for spec in args.fault]
     except ValueError as exc:
@@ -117,9 +121,7 @@ def main(argv: list[str] | None = None) -> int:
             qos=args.qos,
         )
 
-    simulator = Simulator(
-        stations, publisher, faults, interval=args.interval, seed=args.seed
-    )
+    simulator = Simulator(stations, publisher, faults, interval=args.interval, seed=args.seed)
     sent = simulator.run(ticks=args.ticks, duration=args.duration)
     logging.getLogger(__name__).info("Mensajes publicados: %d", sent)
     return 0

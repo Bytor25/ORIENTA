@@ -1,17 +1,17 @@
 """HU-2.2.4: validar y corregir la marca de tiempo."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from app.ingestion.timestamps import DEFAULT_TOLERANCE, resolve_timestamp
 
-NOW = datetime(2026, 10, 26, 14, 30, 5, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 26, 14, 30, 5, tzinfo=UTC)
 
 
 def test_iso_8601_utc_is_accepted_as_it_comes():
     result = resolve_timestamp("2026-10-26T14:30:00Z", NOW)
-    assert result.instant == datetime(2026, 10, 26, 14, 30, 0, tzinfo=timezone.utc)
+    assert result.instant == datetime(2026, 10, 26, 14, 30, 0, tzinfo=UTC)
     assert result.corrected is False
     assert result.reason is None
 
@@ -25,7 +25,7 @@ def test_fractional_seconds_are_accepted():
 def test_a_legible_but_different_format_is_converted_and_marked():
     """El ejemplo de la historia: 26/10/2026 14:30:00."""
     result = resolve_timestamp("26/10/2026 14:30:00", NOW)
-    assert result.instant == datetime(2026, 10, 26, 14, 30, 0, tzinfo=timezone.utc)
+    assert result.instant == datetime(2026, 10, 26, 14, 30, 0, tzinfo=UTC)
     assert result.corrected is True
     assert result.reason == "converted"
 
@@ -43,7 +43,7 @@ def test_other_legible_formats_are_converted(raw):
     result = resolve_timestamp(raw, NOW)
     assert result.corrected is True
     assert result.reason == "converted"
-    assert result.instant == datetime(2026, 10, 26, 14, 30, 0, tzinfo=timezone.utc)
+    assert result.instant == datetime(2026, 10, 26, 14, 30, 0, tzinfo=UTC)
 
 
 @pytest.mark.parametrize("raw", ["ayer a las tres", "not-a-date", "31/31/2026", "", "   "])

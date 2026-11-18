@@ -1,7 +1,6 @@
 """F2.5: formatos del mensaje (HU-2.5.3, 2.5.4 y 2.5.5): servicio, versionado e ingesta."""
 
 import json
-from datetime import timedelta
 
 import pytest
 import sqlalchemy as sa
@@ -12,7 +11,7 @@ from app.db import tables as t
 from app.db.store import SqlStore
 from app.formats.repository import SqlFormatRepository
 from app.formats.service import FormatService
-from app.ingestion.models import AlertKind, Outcome, Reason, StationState
+from app.ingestion.models import Outcome, Reason, StationState
 from app.ingestion.mqtt_client import IncomingMessage
 from app.ingestion.pipeline import IngestionPipeline
 from app.ingestion.topics import readings_topic
@@ -25,7 +24,10 @@ LAT, LON = 6.1552, -75.3738
 @pytest.fixture
 def formats(db_engine, clock) -> FormatService:
     return FormatService(
-        SqlFormatRepository(db_engine), SqlCatalogRepository(db_engine), SqlStationRepository(db_engine), now_fn=clock
+        SqlFormatRepository(db_engine),
+        SqlCatalogRepository(db_engine),
+        SqlStationRepository(db_engine),
+        now_fn=clock,
     )
 
 
@@ -58,7 +60,9 @@ def make_station(station_service, admin, name="Casera", sensors=("honeywell",), 
 def send(db_engine, station, data, clock):
     store = SqlStore(db_engine)
     return IngestionPipeline(store, store, store).handle(
-        IncomingMessage(readings_topic(station.code), station.code, json.dumps(data).encode(), clock.now)
+        IncomingMessage(
+            readings_topic(station.code), station.code, json.dumps(data).encode(), clock.now
+        )
     )
 
 
@@ -110,29 +114,46 @@ def test_the_template_is_the_base_format_built_from_the_catalog(formats):
     template = formats.base_template()
     assert template["timestamp"] == {"path": "ts", "format": "auto"}
     assert len(template["values"]) == 16 and len(template["errors"]) == 3
-    assert {"sensor": "honeywell", "variable": "pm25", "path": "sensors.honeywell.pm25"} in template["values"]
+    assert {
+        "sensor": "honeywell",
+        "variable": "pm25",
+        "path": "sensors.honeywell.pm25",
+    } in template["values"]
 
 
-def test_the_template_interprets_a_base_message_like_the_base_format(formats, admin, station_service, db_engine, clock):
+def test_the_template_interprets_a_base_message_like_the_base_format(
+    formats, admin, station_service, db_engine, clock
+):
     """Un formato equivalente al base se comporta igual que no tener formato."""
     base = make_station(station_service, admin, "Base", ("winsen", "honeywell", "am2305b"))
     custom = make_station(station_service, admin, "Equivalente", ("winsen", "honeywell", "am2305b"))
     saved = formats.create(admin, "Equivalente al base", None, formats.base_template())
     formats.assign_to_station(custom.id, saved.id)
     message = lambda code: {  # noqa: E731
-        "v": 1, "station": code, "ts": clock.now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "sensors": {"winsen": {"temperature": 24.1, "humidity": 61.2, "pm25": 9},
-                    "honeywell": {"pm10": 13, "pm25": 8, "pm1": 5}, "am2305b": {"temperature": 24.3, "humidity": 60.8}},
+        "v": 1,
+        "station": code,
+        "ts": clock.now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "sensors": {
+            "winsen": {"temperature": 24.1, "humidity": 61.2, "pm25": 9},
+            "honeywell": {"pm10": 13, "pm25": 8, "pm1": 5},
+            "am2305b": {"temperature": 24.3, "humidity": 60.8},
+        },
     }
     a = send(db_engine, base, message(base.code), clock)
     b = send(db_engine, custom, message(custom.code), clock)
-    assert (a.outcome, a.stored, a.corrected) == (b.outcome, b.stored, b.corrected) == (Outcome.ACCEPTED, 8, False)
+    assert (
+        (a.outcome, a.stored, a.corrected)
+        == (b.outcome, b.stored, b.corrected)
+        == (Outcome.ACCEPTED, 8, False)
+    )
 
 
 # -- asignación y uso por estación -----------------------------------------------------------------------
 
 
-def test_each_station_interprets_its_messages_with_its_own_format(formats, admin, station_service, db_engine, clock):
+def test_each_station_interprets_its_messages_with_its_own_format(
+    formats, admin, station_service, db_engine, clock
+):
     """HU-2.5.3, criterio 3."""
     a = make_station(station_service, admin, "A", code="casera-a")
     b = make_station(station_service, admin, "B", code="casera-b")
@@ -143,8 +164,16 @@ def test_each_station_interprets_its_messages_with_its_own_format(formats, admin
     assert formats.get(fa.id).stations == ("casera-a",)
 
     ra = send(db_engine, a, casera_message(a.code, clock, "datos"), clock)
-    rb = send(db_engine, b, {"id": b.code, "fecha": clock.now.strftime("%d/%m/%Y %H:%M:%S"),
-                             "lecturas": {"hw": {"pm25": 7, "pm10": 11, "pm1": 4}}}, clock)
+    rb = send(
+        db_engine,
+        b,
+        {
+            "id": b.code,
+            "fecha": clock.now.strftime("%d/%m/%Y %H:%M:%S"),
+            "lecturas": {"hw": {"pm25": 7, "pm10": 11, "pm1": 4}},
+        },
+        clock,
+    )
     assert ra.outcome is rb.outcome is Outcome.ACCEPTED and ra.stored == rb.stored == 3
     # El mensaje de A llega a B (que espera otra estructura): se rechaza, no se interpreta mal.
     wrong = send(db_engine, b, casera_message(b.code, clock, "datos"), clock)
@@ -152,16 +181,29 @@ def test_each_station_interprets_its_messages_with_its_own_format(formats, admin
     assert "Formato B" in wrong.detail and "lecturas.hw" in wrong.detail
 
 
-def test_a_station_without_format_keeps_using_the_base_one(formats, admin, station_service, db_engine, clock):
+def test_a_station_without_format_keeps_using_the_base_one(
+    formats, admin, station_service, db_engine, clock
+):
     s = make_station(station_service, admin, "Base", ("honeywell",))
-    result = send(db_engine, s, {"v": 1, "station": s.code, "ts": clock.now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                 "sensors": {"honeywell": {"pm10": 1, "pm25": 1, "pm1": 1}}}, clock)
+    result = send(
+        db_engine,
+        s,
+        {
+            "v": 1,
+            "station": s.code,
+            "ts": clock.now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "sensors": {"honeywell": {"pm10": 1, "pm25": 1, "pm1": 1}},
+        },
+        clock,
+    )
     assert result.outcome is Outcome.ACCEPTED
     # Y un mensaje con la forma de otra estación se rechaza.
     assert send(db_engine, s, casera_message(s.code, clock), clock).reason is Reason.SCHEMA_INVALID
 
 
-def test_a_station_can_go_back_to_the_base_format(formats, admin, station_service, db_engine, clock):
+def test_a_station_can_go_back_to_the_base_format(
+    formats, admin, station_service, db_engine, clock
+):
     s = make_station(station_service, admin, code="casera-a")
     saved = formats.create(admin, "Casera", None, casera_definition())
     formats.assign_to_station(s.id, saved.id)
@@ -179,19 +221,27 @@ def test_assign_validates_station_and_format(formats, admin, station_service):
         formats.assign_to_station(999, None)
 
 
-def test_a_custom_timestamp_pattern_and_missing_timestamp(formats, admin, station_service, db_engine, clock):
+def test_a_custom_timestamp_pattern_and_missing_timestamp(
+    formats, admin, station_service, db_engine, clock
+):
     s = make_station(station_service, admin, code="casera-a")
     formats.assign_to_station(s.id, formats.create(admin, "Casera", None, casera_definition()).id)
     ok = send(db_engine, s, casera_message(s.code, clock), clock)
-    assert ok.outcome is Outcome.ACCEPTED and not ok.corrected  # el patrón indicado la convierte sin marcarla
+    assert (
+        ok.outcome is Outcome.ACCEPTED and not ok.corrected
+    )  # el patrón indicado la convierte sin marcarla
     clock.advance(seconds=30)
     data = casera_message(s.code, clock)
     del data["fecha"]
     missing = send(db_engine, s, data, clock)
-    assert missing.outcome is Outcome.ACCEPTED and missing.corrected  # hora de llegada, marcada (RN-33)
+    assert (
+        missing.outcome is Outcome.ACCEPTED and missing.corrected
+    )  # hora de llegada, marcada (RN-33)
 
 
-def test_the_station_in_the_message_must_match_the_topic_even_with_a_custom_format(formats, admin, station_service, db_engine, clock):
+def test_the_station_in_the_message_must_match_the_topic_even_with_a_custom_format(
+    formats, admin, station_service, db_engine, clock
+):
     s = make_station(station_service, admin, code="casera-a")
     formats.assign_to_station(s.id, formats.create(admin, "Casera", None, casera_definition()).id)
     result = send(db_engine, s, casera_message("otra-estacion", clock), clock)
@@ -225,12 +275,17 @@ def test_an_invalid_new_version_keeps_the_current_one(formats, admin):
     assert formats.get(saved.id).version == 1
 
 
-def test_messages_after_a_new_version_use_it_and_the_old_shape_is_rejected(formats, admin, station_service, db_engine, clock):
+def test_messages_after_a_new_version_use_it_and_the_old_shape_is_rejected(
+    formats, admin, station_service, db_engine, clock
+):
     """HU-2.5.5, criterios 1 y 3."""
     s = make_station(station_service, admin, code="casera-a")
     saved = formats.create(admin, "Casera", None, casera_definition("datos"))
     formats.assign_to_station(s.id, saved.id)
-    assert send(db_engine, s, casera_message(s.code, clock, "datos"), clock).outcome is Outcome.ACCEPTED
+    assert (
+        send(db_engine, s, casera_message(s.code, clock, "datos"), clock).outcome
+        is Outcome.ACCEPTED
+    )
 
     formats.new_version(admin, saved.id, casera_definition("lecturas"))
     clock.advance(seconds=30)
@@ -242,7 +297,9 @@ def test_messages_after_a_new_version_use_it_and_the_old_shape_is_rejected(forma
     assert new_shape.outcome is Outcome.ACCEPTED
 
 
-def test_restoring_an_old_version_creates_a_new_one_with_its_content(formats, admin, station_service, db_engine, clock):
+def test_restoring_an_old_version_creates_a_new_one_with_its_content(
+    formats, admin, station_service, db_engine, clock
+):
     s = make_station(station_service, admin, code="casera-a")
     saved = formats.create(admin, "Casera", None, casera_definition("datos"))
     formats.assign_to_station(s.id, saved.id)
@@ -250,7 +307,10 @@ def test_restoring_an_old_version_creates_a_new_one_with_its_content(formats, ad
     restored = formats.restore(admin, saved.id, 1)
     assert restored.version == 3 and restored.definition["values"][0]["path"] == "datos.pm25"
     assert [v.number for v in formats.history(saved.id)] == [3, 2, 1]  # nada se borra
-    assert send(db_engine, s, casera_message(s.code, clock, "datos"), clock).outcome is Outcome.ACCEPTED
+    assert (
+        send(db_engine, s, casera_message(s.code, clock, "datos"), clock).outcome
+        is Outcome.ACCEPTED
+    )
     with pytest.raises(ResourceNotFoundError):
         formats.restore(admin, saved.id, 99)
 
@@ -268,30 +328,50 @@ def test_an_unknown_format_is_404(formats, admin):
 
 
 def test_testing_shows_station_date_values_and_what_is_missing(formats, clock):
-    sample = {"id": "casera-a", "fecha": clock.now.strftime("%d/%m/%Y %H:%M:%S"), "datos": {"pm25": 8.5, "pm10": 12}}
+    sample = {
+        "id": "casera-a",
+        "fecha": clock.now.strftime("%d/%m/%Y %H:%M:%S"),
+        "datos": {"pm25": 8.5, "pm10": 12},
+    }
     result = formats.test(sample, definition=casera_definition(), station_code=None)
     assert result["valid_definition"] and result["sample_error"] is None
     assert result["station"]["value"] == "casera-a"
-    assert {(r["variable"], r["value"]) for r in result["recognized"]} == {("pm25", 8.5), ("pm10", 12.0)}
+    assert {(r["variable"], r["value"]) for r in result["recognized"]} == {
+        ("pm25", 8.5),
+        ("pm10", 12.0),
+    }
     assert result["missing"] == [{"sensor": "honeywell", "variable": "pm1", "path": "datos.pm1"}]
     ts = result["timestamp"]
-    assert ts["readable"] and ts["contract_format"] is True and ts["within_tolerance_of_now"] is True
+    assert (
+        ts["readable"] and ts["contract_format"] is True and ts["within_tolerance_of_now"] is True
+    )
 
 
 def test_testing_reports_which_field_fails(formats):
-    result = formats.test({"id": "x-1", "fecha": "ayer", "datos": {"pm25": "alto"}}, definition=casera_definition())
+    result = formats.test(
+        {"id": "x-1", "fecha": "ayer", "datos": {"pm25": "alto"}}, definition=casera_definition()
+    )
     assert any("alto" in p for p in result["problems"])
     assert result["timestamp"]["readable"] is False
     assert {m["variable"] for m in result["missing"]} == {"pm10", "pm1"}
 
 
 def test_testing_accepts_pasted_json_text_and_reports_syntax_errors(formats):
-    ok = formats.test('{"id": "x-1", "fecha": "18/11/2026 14:30:00", "datos": {"pm25": 1}}', definition=casera_definition())
+    ok = formats.test(
+        '{"id": "x-1", "fecha": "18/11/2026 14:30:00", "datos": {"pm25": 1}}',
+        definition=casera_definition(),
+    )
     assert ok["sample_error"] is None and len(ok["recognized"]) == 1
     bad = formats.test('{"id": "x-1", "datos": ', definition=casera_definition())
     assert "no es JSON válido" in bad["sample_error"]
-    assert "debe ser un objeto" in formats.test("[1, 2]", definition=casera_definition())["sample_error"]
-    assert "demasiado grande" in formats.test("{" + " " * 9000 + "}", definition=casera_definition())["sample_error"]
+    assert (
+        "debe ser un objeto"
+        in formats.test("[1, 2]", definition=casera_definition())["sample_error"]
+    )
+    assert (
+        "demasiado grande"
+        in formats.test("{" + " " * 9000 + "}", definition=casera_definition())["sample_error"]
+    )
 
 
 def test_testing_an_invalid_format_returns_its_errors_instead_of_raising(formats):
@@ -309,7 +389,11 @@ def test_testing_a_saved_format_by_id_and_requires_one_of_them(formats, admin):
 
 def test_testing_flags_values_the_station_has_not_assigned(formats, admin, station_service):
     s = make_station(station_service, admin, "Con un sensor", ("am2305b",), code="casera-a")
-    sample = {"id": "casera-a", "fecha": "18/11/2026 14:30:00", "datos": {"pm25": 1, "pm10": 2, "pm1": 3}}
+    sample = {
+        "id": "casera-a",
+        "fecha": "18/11/2026 14:30:00",
+        "datos": {"pm25": 1, "pm10": 2, "pm1": 3},
+    }
     result = formats.test(sample, definition=casera_definition(), station_code=s.code)
     assert result["station"]["matches_station"] is True
     assert set(result["unassigned"]) == {"honeywell.pm25", "honeywell.pm10", "honeywell.pm1"}
@@ -317,16 +401,28 @@ def test_testing_flags_values_the_station_has_not_assigned(formats, admin, stati
     assert any("no existe" in p for p in unknown["problems"])
 
 
-def test_testing_stores_no_reading_and_changes_nothing(formats, admin, station_service, db_engine, clock):
+def test_testing_stores_no_reading_and_changes_nothing(
+    formats, admin, station_service, db_engine, clock
+):
     """HU-2.5.4, criterio 3."""
     s = make_station(station_service, admin, code="casera-a")
     saved = formats.create(admin, "Casera", None, casera_definition())
-    before = (count(db_engine, t.lectura), count(db_engine, t.recepcion), count(db_engine, t.alerta),
-              count(db_engine, t.formato_version), count(db_engine, t.mensaje_rechazado))
+    before = (
+        count(db_engine, t.lectura),
+        count(db_engine, t.recepcion),
+        count(db_engine, t.alerta),
+        count(db_engine, t.formato_version),
+        count(db_engine, t.mensaje_rechazado),
+    )
     for _ in range(3):
         formats.test(casera_message(s.code, clock), format_id=saved.id, station_code=s.code)
     formats.test("no es json", definition=casera_definition())
-    after = (count(db_engine, t.lectura), count(db_engine, t.recepcion), count(db_engine, t.alerta),
-             count(db_engine, t.formato_version), count(db_engine, t.mensaje_rechazado))
+    after = (
+        count(db_engine, t.lectura),
+        count(db_engine, t.recepcion),
+        count(db_engine, t.alerta),
+        count(db_engine, t.formato_version),
+        count(db_engine, t.mensaje_rechazado),
+    )
     assert after == before
     assert station_service.get(s.id).state is StationState.NO_DATA

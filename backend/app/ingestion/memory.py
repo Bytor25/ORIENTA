@@ -4,9 +4,9 @@ simulador antes de tener la base de datos. **No persiste nada.**"""
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass, field, replace
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Mapping
 
 from app.ingestion.models import (
     AlertKind,
@@ -46,7 +46,9 @@ class Rejection:
 class MemoryStore:
     """Implementa ``StationDirectory``, ``IngestionStore`` y ``AlertEpisodes``."""
 
-    def __init__(self, limits: Mapping[str | tuple[str, str], VariableLimits] | None = None) -> None:
+    def __init__(
+        self, limits: Mapping[str | tuple[str, str], VariableLimits] | None = None
+    ) -> None:
         self._lock = threading.RLock()
         self._stations: dict[str, StationInfo] = {}
         self._limits = dict(limits or {})
@@ -71,16 +73,30 @@ class MemoryStore:
         format=None,
         format_name: str | None = None,
     ) -> StationInfo:
-        station = StationInfo(station_id, code, state, dict(sensors), last_message_at, format, format_name)
+        station = StationInfo(
+            station_id, code, state, dict(sensors), last_message_at, format, format_name
+        )
         with self._lock:
             self._stations[code] = station
         return station
 
     @classmethod
-    def demo(cls, count: int = 5) -> "MemoryStore":
+    def demo(cls, count: int = 5) -> MemoryStore:
         """Estaciones ``est-001``… con los tres sensores iniciales, en *NoData*."""
         winsen = frozenset(
-            "temperature humidity co2 co o3 ch2o no2 tvoc pm10 pm25 pm1".split()
+            [
+                "temperature",
+                "humidity",
+                "co2",
+                "co",
+                "o3",
+                "ch2o",
+                "no2",
+                "tvoc",
+                "pm10",
+                "pm25",
+                "pm1",
+            ]
         )
         sensors = {
             "winsen": winsen,
@@ -102,7 +118,9 @@ class MemoryStore:
         with self._lock:
             return list(self._stations.values())
 
-    def set_threshold(self, variable: str, warning: float, critical: float, station_id: int | None = None) -> None:
+    def set_threshold(
+        self, variable: str, warning: float, critical: float, station_id: int | None = None
+    ) -> None:
         """Define un umbral global (``station_id`` None) o de una estación."""
         self._thresholds[(station_id, variable)] = Threshold(warning, critical)
 
@@ -123,11 +141,15 @@ class MemoryStore:
                 key = (row.station_id, row.sensor, row.variable, row.instant)
                 self.readings.setdefault(key, row)  # una lectura repetida se ignora
 
-    def record_reception(self, station_id: int, received_at: datetime, corrected: bool, valid: bool) -> None:
+    def record_reception(
+        self, station_id: int, received_at: datetime, corrected: bool, valid: bool
+    ) -> None:
         with self._lock:
             self.receptions.append((station_id, received_at, corrected, valid))
 
-    def record_rejection(self, station_code, station_id, received_at, reason, fragment, topic) -> None:
+    def record_rejection(
+        self, station_code, station_id, received_at, reason, fragment, topic
+    ) -> None:
         with self._lock:
             self.rejections.append(
                 Rejection(station_code, station_id, received_at, reason, fragment, topic)
@@ -166,13 +188,17 @@ class MemoryStore:
                 (r.instant, r.value)
                 for r in self.readings.values()
                 if (r.station_id, r.sensor, r.variable) == (station_id, sensor, variable)
-                and r.value is not None and r.value > above and (up_to is None or r.value <= up_to)
+                and r.value is not None
+                and r.value > above
+                and (up_to is None or r.value <= up_to)
             ]
         return sorted(matching, key=lambda item: item[0], reverse=True)[:limit]
 
     # -- AlertEpisodes -------------------------------------------------------
 
-    def open_episode(self, kind: AlertKind, station_id: int | None, description: str, evidence: dict) -> bool:
+    def open_episode(
+        self, kind: AlertKind, station_id: int | None, description: str, evidence: dict
+    ) -> bool:
         with self._lock:
             for alert in self.alerts:
                 if alert.kind == kind and alert.station_id == station_id and not alert.closed:
@@ -197,12 +223,20 @@ class MemoryStore:
                 if a.station_id == station_id and a.level is not None and not a.closed
             }
 
-    def sync_threshold_alert(self, station_id, sensor, variable, level, description, evidence_factory) -> bool:
+    def sync_threshold_alert(
+        self, station_id, sensor, variable, level, description, evidence_factory
+    ) -> bool:
         with self._lock:
             current = next(
-                (a for a in self.alerts
-                 if a.station_id == station_id and a.sensor == sensor and a.variable == variable
-                 and a.level is not None and not a.closed),
+                (
+                    a
+                    for a in self.alerts
+                    if a.station_id == station_id
+                    and a.sensor == sensor
+                    and a.variable == variable
+                    and a.level is not None
+                    and not a.closed
+                ),
                 None,
             )
             if current is not None and current.level == level:
@@ -211,9 +245,21 @@ class MemoryStore:
                 current.closed = True
             if level is None:
                 return False
-            kind = AlertKind.THRESHOLD_CRITICAL if level is AlertLevel.CRITICAL else AlertKind.THRESHOLD_WARNING
+            kind = (
+                AlertKind.THRESHOLD_CRITICAL
+                if level is AlertLevel.CRITICAL
+                else AlertKind.THRESHOLD_WARNING
+            )
             self.alerts.append(
-                StoredAlert(kind, station_id, description, evidence_factory(), level=level, sensor=sensor, variable=variable)
+                StoredAlert(
+                    kind,
+                    station_id,
+                    description,
+                    evidence_factory(),
+                    level=level,
+                    sensor=sensor,
+                    variable=variable,
+                )
             )
             return True
 
@@ -225,4 +271,8 @@ class MemoryStore:
 
     def arrivals(self, station_id: int, valid_only: bool = False) -> list[datetime]:
         with self._lock:
-            return [t for sid, t, _, ok in self.receptions if sid == station_id and (ok or not valid_only)]
+            return [
+                t
+                for sid, t, _, ok in self.receptions
+                if sid == station_id and (ok or not valid_only)
+            ]

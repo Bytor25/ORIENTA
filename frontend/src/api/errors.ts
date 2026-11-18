@@ -23,11 +23,11 @@ export async function toApiError(response: Response): Promise<ApiError> {
 
   try {
     const body = (await response.json()) as
-      | ProblemDetails
-      | { detail?: string | Array<{ loc?: Array<string | number>; msg?: string }> };
+      ProblemDetails | { detail?: string | Array<{ loc?: Array<string | number>; msg?: string }> };
 
     if (Array.isArray((body as { detail?: unknown }).detail)) {
-      const details = (body as { detail: Array<{ loc?: Array<string | number>; msg?: string }> }).detail;
+      const details = (body as { detail: Array<{ loc?: Array<string | number>; msg?: string }> })
+        .detail;
       const fieldErrors: Record<string, string[]> = {};
 
       details.forEach((item) => {
@@ -37,7 +37,12 @@ export async function toApiError(response: Response): Promise<ApiError> {
         }
       });
 
-      return new ApiError("Hay errores de validacion en la solicitud", response.status, undefined, fieldErrors);
+      return new ApiError(
+        "Hay errores de validacion en la solicitud",
+        response.status,
+        undefined,
+        fieldErrors,
+      );
     }
 
     const problem = body as ProblemDetails;

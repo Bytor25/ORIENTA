@@ -43,8 +43,7 @@ export function AlertsClient() {
 
   if (error) return <ErrorState message={error} />;
   if (!alerts) return <LoadingState />;
-  if (!alerts.length)
-    return <EmptyState message="No hay alertas activas. Todo se ve bien." />;
+  if (!alerts.length) return <EmptyState message="No hay alertas activas. Todo se ve bien." />;
 
   return (
     <div className="grid gap-5 lg:grid-cols-3">
@@ -54,9 +53,7 @@ export function AlertsClient() {
 
         return (
           <section key={severity}>
-            <div
-              className={`mb-3 flex items-center gap-2 rounded-xl border px-4 py-3 ${styles}`}
-            >
+            <div className={`mb-3 flex items-center gap-2 rounded-xl border px-4 py-3 ${styles}`}>
               <Icon size={18} />
               <h2 className="font-bold">{label}</h2>
               <span className="ml-auto text-sm">{items.length}</span>
@@ -81,9 +78,7 @@ export function AlertsClient() {
                   </Card>
                 ))
               ) : (
-                <p className="py-6 text-center text-sm text-slate-400">
-                  Sin alertas
-                </p>
+                <p className="py-6 text-center text-sm text-slate-400">Sin alertas</p>
               )}
             </div>
           </section>

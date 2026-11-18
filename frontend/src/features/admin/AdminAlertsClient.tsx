@@ -17,7 +17,13 @@ export const stateTone: Record<string, { label: string; cls: string }> = {
 
 export function AlertBadge({ state }: { state: string }) {
   const tone = stateTone[state] ?? stateTone.Informative;
-  return <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset", tone.cls)}>{tone.label}</span>;
+  return (
+    <span
+      className={cn("rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset", tone.cls)}
+    >
+      {tone.label}
+    </span>
+  );
 }
 
 const PAGE = 20;
@@ -34,7 +40,9 @@ export function AdminAlertsClient() {
     const q = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
     if (state) q.append("state", state);
     if (seen) q.set("seen", seen);
-    adminGet<AlertList>(`/admin/alerts?${q}`).then(setData).catch((e: Error) => setError(e.message));
+    adminGet<AlertList>(`/admin/alerts?${q}`)
+      .then(setData)
+      .catch((e: Error) => setError(e.message));
   }, [state, seen, offset]);
   useEffect(load, [load]);
 
@@ -50,20 +58,44 @@ export function AdminAlertsClient() {
     <div className="space-y-6">
       <PageHeader eyebrow="ADMINISTRACIÓN" title="Alertas" />
       <div className="flex flex-wrap gap-3">
-        <label className="text-xs text-slate-500">Tipo
-          <select className={select} value={state} onChange={(e) => { setState(e.target.value); setOffset(0); }}>
-            <option value="">Todas</option><option value="Critical">Críticas</option>
-            <option value="Warning">Advertencias</option><option value="Informative">Informativas</option>
+        <label className="text-xs text-slate-500">
+          Tipo
+          <select
+            className={select}
+            value={state}
+            onChange={(e) => {
+              setState(e.target.value);
+              setOffset(0);
+            }}
+          >
+            <option value="">Todas</option>
+            <option value="Critical">Críticas</option>
+            <option value="Warning">Advertencias</option>
+            <option value="Informative">Informativas</option>
           </select>
         </label>
-        <label className="text-xs text-slate-500">Estado
-          <select className={select} value={seen} onChange={(e) => { setSeen(e.target.value); setOffset(0); }}>
-            <option value="">Todas</option><option value="false">Sin ver</option><option value="true">Vistas</option>
+        <label className="text-xs text-slate-500">
+          Estado
+          <select
+            className={select}
+            value={seen}
+            onChange={(e) => {
+              setSeen(e.target.value);
+              setOffset(0);
+            }}
+          >
+            <option value="">Todas</option>
+            <option value="false">Sin ver</option>
+            <option value="true">Vistas</option>
           </select>
         </label>
       </div>
 
-      {error ? <ErrorState message={error} /> : !data ? <LoadingState /> : data.items.length === 0 ? (
+      {error ? (
+        <ErrorState message={error} />
+      ) : !data ? (
+        <LoadingState />
+      ) : data.items.length === 0 ? (
         <EmptyState message="No hay alertas con estos filtros" />
       ) : (
         <div className="space-y-3">
@@ -71,29 +103,62 @@ export function AdminAlertsClient() {
             <Card key={a.id} className={cn("p-4", !a.seen && "border-l-4 border-l-leaf")}>
               <div className="flex flex-wrap items-center gap-3">
                 <AlertBadge state={a.state} />
-                <Link href={`/admin/alerts/${a.id}`} className="font-semibold hover:underline">{a.type}</Link>
+                <Link href={`/admin/alerts/${a.id}`} className="font-semibold hover:underline">
+                  {a.type}
+                </Link>
                 {a.station && (
                   <span className="text-sm text-slate-500">
-                    · {a.station.deleted ? <Link href="/admin/stations/deleted" className="underline">{a.station.name} (eliminada)</Link> : a.station.name}
+                    ·{" "}
+                    {a.station.deleted ? (
+                      <Link href="/admin/stations/deleted" className="underline">
+                        {a.station.name} (eliminada)
+                      </Link>
+                    ) : (
+                      a.station.name
+                    )}
                   </span>
                 )}
                 <time className="ml-auto text-xs text-slate-400">{formatDate(a.opened_at)}</time>
               </div>
               <p className="mt-2 text-sm text-slate-600">{a.description}</p>
               <div className="mt-3 flex items-center gap-3 text-xs text-slate-400">
-                {a.administrator && <span>Por: {a.administrator.name ?? "Usuario no disponible"}</span>}
-                {a.state !== "Informative" && <span>{a.closed_at ? `Cerrada ${formatDate(a.closed_at, true)}` : "Abierta"}</span>}
-                <Button variant="ghost" className="ml-auto px-3 py-1 text-xs" onClick={() => toggle(a)}>
+                {a.administrator && (
+                  <span>Por: {a.administrator.name ?? "Usuario no disponible"}</span>
+                )}
+                {a.state !== "Informative" && (
+                  <span>
+                    {a.closed_at ? `Cerrada ${formatDate(a.closed_at, true)}` : "Abierta"}
+                  </span>
+                )}
+                <Button
+                  variant="ghost"
+                  className="ml-auto px-3 py-1 text-xs"
+                  onClick={() => toggle(a)}
+                >
                   {a.seen ? "Marcar como no vista" : "Marcar como vista"}
                 </Button>
               </div>
             </Card>
           ))}
           <div className="flex items-center justify-between text-sm text-slate-500">
-            <span>{offset + 1}–{Math.min(offset + PAGE, data.total)} de {data.total}</span>
+            <span>
+              {offset + 1}–{Math.min(offset + PAGE, data.total)} de {data.total}
+            </span>
             <div className="flex gap-2">
-              <Button variant="ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Anterior</Button>
-              <Button variant="ghost" disabled={offset + PAGE >= data.total} onClick={() => setOffset(offset + PAGE)}>Siguiente</Button>
+              <Button
+                variant="ghost"
+                disabled={offset === 0}
+                onClick={() => setOffset(Math.max(0, offset - PAGE))}
+              >
+                Anterior
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={offset + PAGE >= data.total}
+                onClick={() => setOffset(offset + PAGE)}
+              >
+                Siguiente
+              </Button>
             </div>
           </div>
         </div>

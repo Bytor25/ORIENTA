@@ -33,7 +33,10 @@ def catalog(db_engine) -> CatalogService:
 @pytest.fixture
 def assignment(db_engine, clock) -> SensorAssignmentService:
     return SensorAssignmentService(
-        SqlCatalogRepository(db_engine), SqlStationRepository(db_engine), SqlStore(db_engine, now_fn=clock), now_fn=clock
+        SqlCatalogRepository(db_engine),
+        SqlStationRepository(db_engine),
+        SqlStore(db_engine, now_fn=clock),
+        now_fn=clock,
     )
 
 
@@ -45,8 +48,13 @@ def make_station(station_service, admin, sensors=("winsen", "honeywell"), name="
 
 def sds011(**overrides):
     base = dict(
-        short_name="SDS011", model="Nova SDS011", manufacturer="Nova Fitness",
-        variables=[NewVariable("pm25", "µg/m³", minimum=0, maximum=999.9), NewVariable("pm10", "µg/m³", minimum=0, maximum=999.9)],
+        short_name="SDS011",
+        model="Nova SDS011",
+        manufacturer="Nova Fitness",
+        variables=[
+            NewVariable("pm25", "µg/m³", minimum=0, maximum=999.9),
+            NewVariable("pm10", "µg/m³", minimum=0, maximum=999.9),
+        ],
     )
     base.update(overrides)
     return NewSensor(**base)
@@ -75,7 +83,9 @@ def test_each_variable_shows_its_confirmed_unit(catalog):
     assert units["co2"] == "ppm" and units["ch2o"] == "mg/m³" and units["pm25"] == "µg/m³"
 
 
-def test_the_station_count_follows_assignments_and_ignores_deleted_stations(catalog, station_service, admin):
+def test_the_station_count_follows_assignments_and_ignores_deleted_stations(
+    catalog, station_service, admin
+):
     from conftest import ADMIN_PASSWORD
 
     a = make_station(station_service, admin, ("winsen", "honeywell"), "A")
@@ -89,12 +99,22 @@ def test_the_station_count_follows_assignments_and_ignores_deleted_stations(cata
 
 def test_the_range_of_a_sensor_overrides_the_range_of_the_variable(catalog, db_engine):
     with db_engine.begin() as conn:
-        conn.execute(sa.update(t.variable).where(t.variable.c.clave == "temperature").values(minimo_fisico=-50, maximo_fisico=100))
+        conn.execute(
+            sa.update(t.variable)
+            .where(t.variable.c.clave == "temperature")
+            .values(minimo_fisico=-50, maximo_fisico=100)
+        )
         conn.execute(
             sa.update(t.sensor_variable)
             .where(
-                t.sensor_variable.c.sensor_id == sa.select(t.sensor_catalogo.c.id).where(t.sensor_catalogo.c.clave == "am2305b").scalar_subquery(),
-                t.sensor_variable.c.variable_id == sa.select(t.variable.c.id).where(t.variable.c.clave == "temperature").scalar_subquery(),
+                t.sensor_variable.c.sensor_id
+                == sa.select(t.sensor_catalogo.c.id)
+                .where(t.sensor_catalogo.c.clave == "am2305b")
+                .scalar_subquery(),
+                t.sensor_variable.c.variable_id
+                == sa.select(t.variable.c.id)
+                .where(t.variable.c.clave == "temperature")
+                .scalar_subquery(),
             )
             .values(minimo_fisico=-40, maximo_fisico=80)
         )
@@ -109,7 +129,12 @@ def test_the_range_of_a_sensor_overrides_the_range_of_the_variable(catalog, db_e
 
 def test_register_a_sensor_with_a_new_variable(catalog):
     sensor = catalog.create_sensor(
-        sds011(variables=[NewVariable("pm25", "µg/m³"), NewVariable("so2", "ppb", name="Dióxido de azufre", symbol="SO₂")])
+        sds011(
+            variables=[
+                NewVariable("pm25", "µg/m³"),
+                NewVariable("so2", "ppb", name="Dióxido de azufre", symbol="SO₂"),
+            ]
+        )
     )
     assert sensor.key == "sds011" and sensor.manufacturer == "Nova Fitness"
     assert {v.key: v.unit for v in sensor.variables} == {"pm25": "µg/m³", "so2": "ppb"}
@@ -155,7 +180,10 @@ def test_a_duplicate_sensor_name_is_rejected(catalog, name):
         ({"variables": [NewVariable("PM 2.5", "µg/m³")]}, "variables[0]"),
         ({"variables": [NewVariable("pm25", "")]}, "variables[0]"),
         ({"variables": [NewVariable("pm25", "µg/m³", minimum=10, maximum=5)]}, "variables[0]"),
-        ({"variables": [NewVariable("pm25", "µg/m³"), NewVariable("pm25", "µg/m³")]}, "variables[1]"),
+        (
+            {"variables": [NewVariable("pm25", "µg/m³"), NewVariable("pm25", "µg/m³")]},
+            "variables[1]",
+        ),
     ],
 )
 def test_invalid_sensor_data_is_rejected_per_field(catalog, db_engine, overrides, field):
@@ -163,7 +191,10 @@ def test_invalid_sensor_data_is_rejected_per_field(catalog, db_engine, overrides
         catalog.create_sensor(sds011(**overrides))
     assert field in error.value.details["fields"]
     with db_engine.connect() as conn:
-        assert conn.execute(sa.select(sa.func.count()).select_from(t.sensor_catalogo)).scalar_one() == 3
+        assert (
+            conn.execute(sa.select(sa.func.count()).select_from(t.sensor_catalogo)).scalar_one()
+            == 3
+        )
 
 
 def test_the_key_is_derived_from_the_short_name():
@@ -175,28 +206,40 @@ def test_edit_a_sensor_adds_a_variable_and_updates_a_range(catalog):
     updated = catalog.update_sensor(
         "honeywell",
         SensorChanges(
-            manufacturer="Honeywell", datasheet_url="https://ejemplo.org/hoja.pdf",
-            variables=[NewVariable("pm25", "µg/m³", minimum=0, maximum=1000), NewVariable("pm4", "µg/m³", name="PM4")],
+            manufacturer="Honeywell",
+            datasheet_url="https://ejemplo.org/hoja.pdf",
+            variables=[
+                NewVariable("pm25", "µg/m³", minimum=0, maximum=1000),
+                NewVariable("pm4", "µg/m³", name="PM4"),
+            ],
         ),
     )
     by_key = {v.key: v for v in updated.variables}
     assert (by_key["pm25"].minimum, by_key["pm25"].maximum) == (0, 1000)
     assert "pm4" in by_key
-    assert updated.manufacturer == "Honeywell" and updated.datasheet_url == "https://ejemplo.org/hoja.pdf"
+    assert (
+        updated.manufacturer == "Honeywell"
+        and updated.datasheet_url == "https://ejemplo.org/hoja.pdf"
+    )
 
 
 def test_edit_validates_the_name_and_requires_changes(catalog):
     with pytest.raises(InvalidValidationError) as error:
         catalog.update_sensor("honeywell", SensorChanges(short_name="Winsen"))
     assert "short_name" in error.value.details["fields"]
-    assert catalog.update_sensor("honeywell", SensorChanges(short_name="Honeywell")).short_name == "Honeywell"  # el suyo
+    assert (
+        catalog.update_sensor("honeywell", SensorChanges(short_name="Honeywell")).short_name
+        == "Honeywell"
+    )  # el suyo
     with pytest.raises(InvalidValidationError):
         catalog.update_sensor("honeywell", SensorChanges())
     with pytest.raises(ResourceNotFoundError):
         catalog.update_sensor("no-existe", SensorChanges(model="x"))
 
 
-def test_a_variable_with_readings_cannot_be_removed_but_one_without_can(catalog, station_service, admin, db_engine, clock):
+def test_a_variable_with_readings_cannot_be_removed_but_one_without_can(
+    catalog, station_service, admin, db_engine, clock
+):
     station = make_station(station_service, admin, ("honeywell",))
     store = SqlStore(db_engine)
     IngestionPipeline(store, store, store).handle(
@@ -210,7 +253,9 @@ def test_a_variable_with_readings_cannot_be_removed_but_one_without_can(catalog,
     assert "pm4" not in {v.key for v in after.variables}
 
 
-def test_a_sensor_can_be_deactivated_and_no_longer_assigned(catalog, assignment, station_service, admin):
+def test_a_sensor_can_be_deactivated_and_no_longer_assigned(
+    catalog, assignment, station_service, admin
+):
     station = make_station(station_service, admin, ("winsen",))
     catalog.update_sensor("honeywell", SensorChanges(active=False))
     with pytest.raises(InvalidValidationError):
@@ -220,7 +265,9 @@ def test_a_sensor_can_be_deactivated_and_no_longer_assigned(catalog, assignment,
 # -- HU-2.4.3: proteger sensores asignados --------------------------------------------------------------
 
 
-def test_an_assigned_sensor_cannot_be_deleted_and_the_message_says_how_many_stations_use_it(catalog, station_service, admin):
+def test_an_assigned_sensor_cannot_be_deleted_and_the_message_says_how_many_stations_use_it(
+    catalog, station_service, admin
+):
     make_station(station_service, admin, ("winsen",), "A")
     make_station(station_service, admin, ("winsen",), "B")
     with pytest.raises(ResourceConflictError) as error:
@@ -238,7 +285,9 @@ def test_a_sensor_without_stations_or_history_can_be_deleted(catalog):
     assert {s.key for s in catalog.list_sensors()} == {"winsen", "honeywell", "am2305b"}
 
 
-def test_a_sensor_with_history_is_not_deleted_only_deactivated(catalog, assignment, station_service, admin):
+def test_a_sensor_with_history_is_not_deleted_only_deactivated(
+    catalog, assignment, station_service, admin
+):
     station = make_station(station_service, admin, ("winsen", "honeywell"))
     assignment.retire(admin, station.id, "honeywell")  # ya no está asignado, pero tiene historial
     with pytest.raises(ResourceConflictError) as error:
@@ -274,18 +323,31 @@ def test_assign_rejects_unknown_repeated_or_empty_selections(assignment, station
         assignment.assign(admin, station.id, ["winsen"])  # ya lo tiene
 
 
-def test_retire_a_sensor_keeps_its_readings_and_raises_an_alert(assignment, station_service, admin, db_engine, clock):
+def test_retire_a_sensor_keeps_its_readings_and_raises_an_alert(
+    assignment, station_service, admin, db_engine, clock
+):
     station = make_station(station_service, admin, ("winsen", "honeywell"))
     store = SqlStore(db_engine)
     pipeline = IngestionPipeline(store, store, store)
-    pipeline.handle(incoming(station.code, {"honeywell": {"pm10": 10, "pm25": 5, "pm1": 3}, "winsen": {"pm25": 6}}, clock=clock))
+    pipeline.handle(
+        incoming(
+            station.code,
+            {"honeywell": {"pm10": 10, "pm25": 5, "pm1": 3}, "winsen": {"pm25": 6}},
+            clock=clock,
+        )
+    )
     with db_engine.connect() as conn:
         before = conn.execute(sa.select(sa.func.count()).select_from(t.lectura)).scalar_one()
     result = assignment.retire(admin, station.id, "honeywell")
     assert [s.key for s in result] == ["winsen"]  # deja de mostrarse en la estación
     with db_engine.connect() as conn:
-        assert conn.execute(sa.select(sa.func.count()).select_from(t.lectura)).scalar_one() == before  # datos intactos
-        assert conn.execute(sa.select(t.alerta.c.tipo).order_by(t.alerta.c.id.desc())).first()[0] == AlertKind.STATION_SENSORS.value
+        assert (
+            conn.execute(sa.select(sa.func.count()).select_from(t.lectura)).scalar_one() == before
+        )  # datos intactos
+        assert (
+            conn.execute(sa.select(t.alerta.c.tipo).order_by(t.alerta.c.id.desc())).first()[0]
+            == AlertKind.STATION_SENSORS.value
+        )
 
 
 def test_a_station_keeps_at_least_one_sensor(assignment, station_service, admin):
@@ -317,7 +379,9 @@ def test_unknown_or_deleted_stations_are_404(assignment, station_service, admin)
         assignment.assign(admin, station.id, ["am2305b"])
 
 
-def test_the_platform_expects_the_assigned_sensors_in_the_messages(assignment, station_service, admin, db_engine, clock):
+def test_the_platform_expects_the_assigned_sensors_in_the_messages(
+    assignment, station_service, admin, db_engine, clock
+):
     """HU-2.4.4, criterio 4: lo asignado determina lo que se acepta (RF-253)."""
     station = make_station(station_service, admin, ("winsen",))
     store = SqlStore(db_engine)
@@ -338,9 +402,13 @@ def test_the_platform_expects_the_assigned_sensors_in_the_messages(assignment, s
     assert after.dropped == ("honeywell",)
 
 
-def test_a_new_sensor_works_end_to_end_without_changing_the_code(catalog, assignment, station_service, admin, db_engine, clock):
+def test_a_new_sensor_works_end_to_end_without_changing_the_code(
+    catalog, assignment, station_service, admin, db_engine, clock
+):
     """S-04: se registra el sensor, se asigna y sus lecturas se guardan."""
-    catalog.create_sensor(sds011(variables=[NewVariable("pm25", "µg/m³"), NewVariable("so2", "ppb", name="SO₂")]))
+    catalog.create_sensor(
+        sds011(variables=[NewVariable("pm25", "µg/m³"), NewVariable("so2", "ppb", name="SO₂")])
+    )
     station = make_station(station_service, admin, ("winsen",))
     assignment.assign(admin, station.id, ["sds011"])
     store = SqlStore(db_engine)
@@ -349,17 +417,27 @@ def test_a_new_sensor_works_end_to_end_without_changing_the_code(catalog, assign
     )
     assert result.outcome is Outcome.ACCEPTED and result.stored == 2
     with db_engine.connect() as conn:
-        variables = {r[0] for r in conn.execute(
-            sa.select(t.variable.c.clave).select_from(t.lectura.join(t.variable, t.variable.c.id == t.lectura.c.variable_id))
-        )}
+        variables = {
+            r[0]
+            for r in conn.execute(
+                sa.select(t.variable.c.clave).select_from(
+                    t.lectura.join(t.variable, t.variable.c.id == t.lectura.c.variable_id)
+                )
+            )
+        }
     assert variables == {"pm25", "so2"}
 
 
 # -- rango físico por sensor en la ingesta -----------------------------------------------------------------
 
 
-def test_the_sensor_range_discards_impossible_values_in_the_ingestion(station_service, admin, db_engine, clock, catalog):
-    catalog.update_sensor("honeywell", SensorChanges(variables=[NewVariable("pm25", "µg/m³", minimum=0, maximum=1000)]))
+def test_the_sensor_range_discards_impossible_values_in_the_ingestion(
+    station_service, admin, db_engine, clock, catalog
+):
+    catalog.update_sensor(
+        "honeywell",
+        SensorChanges(variables=[NewVariable("pm25", "µg/m³", minimum=0, maximum=1000)]),
+    )
     station = make_station(station_service, admin, ("honeywell",))
     store = SqlStore(db_engine)
     result = IngestionPipeline(store, store, store).handle(
@@ -368,26 +446,42 @@ def test_the_sensor_range_discards_impossible_values_in_the_ingestion(station_se
     assert result.outcome is Outcome.ACCEPTED and result.reason is Reason.OUT_OF_RANGE
     assert result.stored == 2  # pm25 = 5000 no se guarda
     with db_engine.connect() as conn:
-        stored = {r[0] for r in conn.execute(
-            sa.select(t.variable.c.clave).select_from(t.lectura.join(t.variable, t.variable.c.id == t.lectura.c.variable_id))
-        )}
+        stored = {
+            r[0]
+            for r in conn.execute(
+                sa.select(t.variable.c.clave).select_from(
+                    t.lectura.join(t.variable, t.variable.c.id == t.lectura.c.variable_id)
+                )
+            )
+        }
     assert stored == {"pm10", "pm1"}
 
 
-def test_the_range_of_one_sensor_does_not_affect_another_that_measures_the_same_variable(station_service, admin, db_engine, clock, catalog):
-    catalog.update_sensor("am2305b", SensorChanges(variables=[NewVariable("temperature", "°C", minimum=-40, maximum=80)]))
+def test_the_range_of_one_sensor_does_not_affect_another_that_measures_the_same_variable(
+    station_service, admin, db_engine, clock, catalog
+):
+    catalog.update_sensor(
+        "am2305b",
+        SensorChanges(variables=[NewVariable("temperature", "°C", minimum=-40, maximum=80)]),
+    )
     station = make_station(station_service, admin, ("am2305b", "winsen"))
     store = SqlStore(db_engine)
     result = IngestionPipeline(store, store, store).handle(
-        incoming(station.code, {"am2305b": {"temperature": 120, "humidity": 50}, "winsen": {"temperature": 120}}, clock=clock)
+        incoming(
+            station.code,
+            {"am2305b": {"temperature": 120, "humidity": 50}, "winsen": {"temperature": 120}},
+            clock=clock,
+        )
     )
     # El rango de AM2305B descarta 120 °C en ese sensor; el Winsen no tiene rango definido y lo conserva.
     assert result.stored == 2
     with db_engine.connect() as conn:
         rows = conn.execute(
-            sa.select(t.sensor_catalogo.c.clave, t.variable.c.clave, t.lectura.c.valor)
-            .select_from(t.lectura.join(t.sensor_catalogo, t.sensor_catalogo.c.id == t.lectura.c.sensor_id)
-                         .join(t.variable, t.variable.c.id == t.lectura.c.variable_id))
+            sa.select(t.sensor_catalogo.c.clave, t.variable.c.clave, t.lectura.c.valor).select_from(
+                t.lectura.join(
+                    t.sensor_catalogo, t.sensor_catalogo.c.id == t.lectura.c.sensor_id
+                ).join(t.variable, t.variable.c.id == t.lectura.c.variable_id)
+            )
         ).all()
     assert ("winsen", "temperature", 120.0) in [tuple(r) for r in rows]
     assert not any(r[0] == "am2305b" and r[1] == "temperature" for r in rows)

@@ -1,7 +1,7 @@
 """F2.6: umbrales, estado de sensores y estaciones, y alertas por umbral (HU-2.6.1 y HU-2.6.2)."""
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import sqlalchemy as sa
@@ -23,7 +23,7 @@ from app.ingestion.thresholds import NO_LEVEL, level_for, station_alert_level
 from app.ingestion.topics import readings_topic
 from app.stations.models import NewStation
 
-START = datetime(2026, 11, 18, 14, 0, 0, tzinfo=timezone.utc)
+START = datetime(2026, 11, 18, 14, 0, 0, tzinfo=UTC)
 PM25 = Threshold(warning=35.0, critical=75.0)
 
 
@@ -65,9 +65,12 @@ def at(seconds):
 @pytest.mark.parametrize(
     "value,expected",
     [
-        (0, None), (35.0, None),  # igual al umbral: no lo supera
-        (35.1, AlertLevel.WARNING), (75.0, AlertLevel.WARNING),  # igual al crítico: sigue siendo advertencia
-        (75.1, AlertLevel.CRITICAL), (1000, AlertLevel.CRITICAL),
+        (0, None),
+        (35.0, None),  # igual al umbral: no lo supera
+        (35.1, AlertLevel.WARNING),
+        (75.0, AlertLevel.WARNING),  # igual al crítico: sigue siendo advertencia
+        (75.1, AlertLevel.CRITICAL),
+        (1000, AlertLevel.CRITICAL),
     ],
 )
 def test_level_for_a_value(value, expected):
@@ -79,11 +82,11 @@ def test_a_variable_without_thresholds_never_alerts():
 
 
 def test_the_station_level_is_the_highest_among_its_variables():
-    W, C = AlertLevel.WARNING, AlertLevel.CRITICAL
+    warning, critical = AlertLevel.WARNING, AlertLevel.CRITICAL
     assert station_alert_level([]) == NO_LEVEL
     assert station_alert_level([None, None]) == NO_LEVEL
-    assert station_alert_level([None, W]) == "Warning"
-    assert station_alert_level([W, C, None]) == "Critical"
+    assert station_alert_level([None, warning]) == "Warning"
+    assert station_alert_level([warning, critical, None]) == "Critical"
 
 
 # -- HU-2.6.2: alertas por umbral -----------------------------------------------------------------
@@ -101,12 +104,18 @@ def test_a_value_over_the_warning_threshold_raises_a_warning_alert(pipeline, mem
 def test_a_value_over_the_critical_threshold_raises_a_critical_alert(pipeline, memory):
     pipeline.handle(message(pm25=90, when=at(0)))
     [alert] = memory.open_alerts(AlertKind.THRESHOLD_CRITICAL)
-    assert alert.level is AlertLevel.CRITICAL and "crítico" in alert.description and "75" in alert.description
+    assert (
+        alert.level is AlertLevel.CRITICAL
+        and "crítico" in alert.description
+        and "75" in alert.description
+    )
     assert memory.open_alerts(AlertKind.THRESHOLD_WARNING) == []
 
 
 def test_a_variable_without_thresholds_does_not_alert(pipeline, memory):
-    pipeline.handle(message(pm25=10, honeywell={"pm10": 5000, "pm25": 10, "pm1": 5}, when=at(0)))  # pm10 sin umbral
+    pipeline.handle(
+        message(pm25=10, honeywell={"pm10": 5000, "pm25": 10, "pm1": 5}, when=at(0))
+    )  # pm10 sin umbral
     assert memory.alerts == []
 
 
@@ -117,11 +126,15 @@ def test_a_normal_value_raises_nothing(pipeline, memory):
 
 def test_one_alert_per_episode_not_one_per_reading(pipeline, memory):
     for i in range(10):
-        pipeline.handle(message(pm25=50 + i, when=at(30 * i)))  # 10 lecturas seguidas sobre el umbral
+        pipeline.handle(
+            message(pm25=50 + i, when=at(30 * i))
+        )  # 10 lecturas seguidas sobre el umbral
     assert len(memory.alerts) == 1 and len(memory.open_alerts()) == 1
 
 
-def test_the_alert_closes_when_the_value_returns_to_normal_and_a_new_episode_opens_another(pipeline, memory):
+def test_the_alert_closes_when_the_value_returns_to_normal_and_a_new_episode_opens_another(
+    pipeline, memory
+):
     pipeline.handle(message(pm25=50, when=at(0)))
     pipeline.handle(message(pm25=20, when=at(30)))
     assert memory.open_alerts() == [] and len(memory.alerts) == 1 and memory.alerts[0].closed
@@ -129,30 +142,43 @@ def test_the_alert_closes_when_the_value_returns_to_normal_and_a_new_episode_ope
     assert len(memory.alerts) == 2 and len(memory.open_alerts()) == 1
 
 
-def test_escalating_from_warning_to_critical_closes_the_old_alert_and_opens_the_new(pipeline, memory):
+def test_escalating_from_warning_to_critical_closes_the_old_alert_and_opens_the_new(
+    pipeline, memory
+):
     pipeline.handle(message(pm25=50, when=at(0)))
     pipeline.handle(message(pm25=90, when=at(30)))
-    assert [(a.level, a.closed) for a in memory.alerts] == [(AlertLevel.WARNING, True), (AlertLevel.CRITICAL, False)]
+    assert [(a.level, a.closed) for a in memory.alerts] == [
+        (AlertLevel.WARNING, True),
+        (AlertLevel.CRITICAL, False),
+    ]
 
 
-def test_dropping_from_critical_to_warning_closes_the_critical_and_opens_a_warning(pipeline, memory):
+def test_dropping_from_critical_to_warning_closes_the_critical_and_opens_a_warning(
+    pipeline, memory
+):
     pipeline.handle(message(pm25=90, when=at(0)))
     pipeline.handle(message(pm25=50, when=at(30)))
-    assert [(a.level, a.closed) for a in memory.alerts] == [(AlertLevel.CRITICAL, True), (AlertLevel.WARNING, False)]
+    assert [(a.level, a.closed) for a in memory.alerts] == [
+        (AlertLevel.CRITICAL, True),
+        (AlertLevel.WARNING, False),
+    ]
 
 
 def test_each_sensor_and_variable_has_its_own_alert(pipeline, memory):
     memory.set_threshold("pm10", 50, 100)
     pipeline.handle(message(honeywell={"pm10": 120, "pm25": 50, "pm1": 5}, when=at(0)))
     assert {(a.variable, a.level) for a in memory.open_alerts()} == {
-        ("pm25", AlertLevel.WARNING), ("pm10", AlertLevel.CRITICAL),
+        ("pm25", AlertLevel.WARNING),
+        ("pm10", AlertLevel.CRITICAL),
     }
 
 
 def test_the_same_variable_in_two_sensors_alerts_separately(pipeline, memory):
     memory.set_threshold("temperature", 30, 40)
     hot = {"temperature": 35, "humidity": 50}
-    pipeline.handle(message(extra={"am2305b": hot}, honeywell={"pm10": 1, "pm25": 1, "pm1": 1}, when=at(0)))
+    pipeline.handle(
+        message(extra={"am2305b": hot}, honeywell={"pm10": 1, "pm25": 1, "pm1": 1}, when=at(0))
+    )
     assert {(a.sensor, a.variable) for a in memory.open_alerts()} == {("am2305b", "temperature")}
 
 
@@ -193,14 +219,16 @@ def test_the_evidence_is_a_snapshot_of_the_last_readings_in_the_band(pipeline, m
     assert warning.evidence["level"] == "Warning" and warning.evidence["threshold"] == 35.0
     pipeline.handle(message(pm25=80, when=at(400)))
     critical = next(a for a in memory.alerts if a.level is AlertLevel.CRITICAL)
-    assert [r["value"] for r in critical.evidence["readings"]] == [80.0]  # solo lo que supera el crítico
+    assert [r["value"] for r in critical.evidence["readings"]] == [
+        80.0
+    ]  # solo lo que supera el crítico
     # Lecturas posteriores no cambian la evidencia ya guardada.
     pipeline.handle(message(pm25=85, when=at(430)))
     assert [r["value"] for r in critical.evidence["readings"]] == [80.0]
 
 
 def test_the_evidence_keeps_at_most_ten_readings_newest_first(memory):
-    for i in range(15):
+    for _ in range(15):
         memory.save_readings([])  # sin efecto: asegura que la API acepta listas vacías
     from app.ingestion.models import ReadingRow
 
@@ -231,7 +259,10 @@ def test_an_offline_sensor_makes_the_station_error_even_with_another_in_warning(
     result = pipeline.handle(
         message(pm25=90, extra={"am2305b": {"temperature": None, "humidity": None}}, when=at(0))
     )
-    assert result.sensor_states == {"honeywell": SensorState.WARNING, "am2305b": SensorState.OFFLINE}
+    assert result.sensor_states == {
+        "honeywell": SensorState.WARNING,
+        "am2305b": SensorState.OFFLINE,
+    }
     assert result.station_state is StationState.ERROR  # Error tiene prioridad sobre Warning (RN-15)
 
 
@@ -273,10 +304,15 @@ def make_station(station_service, admin, name="Parque", code=None):
 
 def set_threshold(db_engine, variable, warning, critical, station_id=None):
     with db_engine.begin() as conn:
-        variable_id = conn.execute(sa.select(t.variable.c.id).where(t.variable.c.clave == variable)).scalar_one()
+        variable_id = conn.execute(
+            sa.select(t.variable.c.id).where(t.variable.c.clave == variable)
+        ).scalar_one()
         conn.execute(
             sa.insert(t.umbral).values(
-                variable_id=variable_id, estacion_id=station_id, advertencia=warning, critico=critical,
+                variable_id=variable_id,
+                estacion_id=station_id,
+                advertencia=warning,
+                critico=critical,
                 actualizado_en=START,
             )
         )
@@ -290,11 +326,15 @@ def alerts(db_engine):
     """Solo las alertas por umbral (las informativas de creación de estaciones no cuentan aquí)."""
     with db_engine.connect() as conn:
         return conn.execute(
-            sa.select(t.alerta).where(t.alerta.c.estado.in_(["Warning", "Critical"])).order_by(t.alerta.c.id)
+            sa.select(t.alerta)
+            .where(t.alerta.c.estado.in_(["Warning", "Critical"]))
+            .order_by(t.alerta.c.id)
         ).all()
 
 
-def test_sql_alerts_open_once_and_store_state_sensor_variable_and_evidence(station_service, admin, sql, db_engine, clock):
+def test_sql_alerts_open_once_and_store_state_sensor_variable_and_evidence(
+    station_service, admin, sql, db_engine, clock
+):
     station = make_station(station_service, admin)
     set_threshold(db_engine, "pm25", 35, 75)
     clock.now = START
@@ -336,7 +376,9 @@ def test_sql_station_override_and_global_threshold(station_service, admin, sql, 
     assert [r.estacion_id for r in alerts(db_engine)] == [a.id]
 
 
-def test_sql_station_level_and_sensor_state_are_stored(station_service, admin, sql, db_engine, clock):
+def test_sql_station_level_and_sensor_state_are_stored(
+    station_service, admin, sql, db_engine, clock
+):
     station = make_station(station_service, admin)
     set_threshold(db_engine, "pm25", 35, 75)
     result = send(sql, station.code, 90, clock)
@@ -347,7 +389,9 @@ def test_sql_station_level_and_sensor_state_are_stored(station_service, admin, s
             r[0]: r[1]
             for r in conn.execute(
                 sa.select(t.sensor_catalogo.c.clave, t.estacion_sensor.c.estado).select_from(
-                    t.estacion_sensor.join(t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id)
+                    t.estacion_sensor.join(
+                        t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id
+                    )
                 )
             )
         }
@@ -355,7 +399,9 @@ def test_sql_station_level_and_sensor_state_are_stored(station_service, admin, s
     assert sensor_states == {"honeywell": "Warning", "am2305b": "Ok"}
 
 
-def test_sql_without_thresholds_creates_no_threshold_alerts(station_service, admin, sql, db_engine, clock):
+def test_sql_without_thresholds_creates_no_threshold_alerts(
+    station_service, admin, sql, db_engine, clock
+):
     station = make_station(station_service, admin)
     send(sql, station.code, 9999, clock)
     assert [r for r in alerts(db_engine) if r.estado in ("Warning", "Critical")] == []

@@ -6,9 +6,10 @@ import json
 import logging
 import ssl
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping, Protocol
+from typing import Protocol
 
 from .payloads import status_topic
 
@@ -37,8 +38,7 @@ def load_credentials(path: str | Path) -> dict[str, Credentials]:
     """
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     return {
-        station: Credentials(item["username"], item["password"])
-        for station, item in raw.items()
+        station: Credentials(item["username"], item["password"]) for station, item in raw.items()
     }
 
 
@@ -80,16 +80,12 @@ class PahoPublisher:
         self._qos = qos
         self._clients: dict[str, mqtt.Client] = {}
         for station in stations:
-            client = mqtt.Client(
-                mqtt.CallbackAPIVersion.VERSION2, client_id=f"sim-{station}"
-            )
+            client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"sim-{station}")
             creds = (credentials or {}).get(station)
             if creds:
                 client.username_pw_set(creds.username, creds.password)
             if use_tls:
-                client.tls_set(
-                    ca_certs=cafile, tls_version=ssl.PROTOCOL_TLS_CLIENT
-                )
+                client.tls_set(ca_certs=cafile, tls_version=ssl.PROTOCOL_TLS_CLIENT)
             client.will_set(status_topic(station), "offline", qos=1, retain=True)
             client.reconnect_delay_set(min_delay=1, max_delay=30)
             client.connect(host, port, keepalive)
@@ -98,9 +94,7 @@ class PahoPublisher:
             self._clients[station] = client
 
     def publish(self, station: str, topic: str, payload: str) -> None:
-        result = self._clients[station].publish(
-            topic, payload, qos=self._qos, retain=False
-        )
+        result = self._clients[station].publish(topic, payload, qos=self._qos, retain=False)
         if result.rc != 0:
             LOGGER.warning("No se pudo encolar el mensaje de %s (rc=%s)", station, result.rc)
 

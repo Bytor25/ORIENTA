@@ -10,7 +10,6 @@ from app.auth.service import AuthService
 from app.auth.store import AdminStore
 from app.core.exceptions import TooManyAttemptsError, UnauthorizedError
 from app.db import tables as t
-
 from conftest import ADMIN_EMAIL, ADMIN_PASSWORD
 
 IP = "203.0.113.7"
@@ -63,9 +62,15 @@ def test_the_block_grows_with_each_extra_failure(limited, clock):
 
 def test_the_block_never_exceeds_the_maximum(db_engine, clock, admin):
     """Con muchos fallos acumulados, 2**extra sería enorme: el bloqueo se acota al máximo."""
-    limits = LoginLimits(max_failures_account=2, max_failures_ip=1000, window=timedelta(days=1),
-                         max_lock=timedelta(minutes=10))
-    service = AuthService(AdminStore(db_engine), now_fn=clock, attempts=LoginAttempts(db_engine, limits, now_fn=clock))
+    limits = LoginLimits(
+        max_failures_account=2,
+        max_failures_ip=1000,
+        window=timedelta(days=1),
+        max_lock=timedelta(minutes=10),
+    )
+    service = AuthService(
+        AdminStore(db_engine), now_fn=clock, attempts=LoginAttempts(db_engine, limits, now_fn=clock)
+    )
     for _ in range(12):  # cada intento llega después de que termina el bloqueo anterior
         clock.advance(minutes=11)
         fail(service)
@@ -80,7 +85,12 @@ def test_blocked_attempts_do_not_extend_the_block(limited, clock, db_engine):
         with pytest.raises(TooManyAttemptsError):
             limited.login(ADMIN_EMAIL, "otra", IP)
     with db_engine.connect() as conn:
-        assert conn.execute(sa.select(sa.func.count()).where(t.intento_login.c.tipo == "cuenta")).scalar_one() == 5
+        assert (
+            conn.execute(
+                sa.select(sa.func.count()).where(t.intento_login.c.tipo == "cuenta")
+            ).scalar_one()
+            == 5
+        )
     clock.advance(minutes=1, seconds=1)
     assert limited.login(ADMIN_EMAIL, ADMIN_PASSWORD, IP)[0]
 
@@ -108,7 +118,13 @@ def test_accounts_are_limited_independently(limited, auth_service):
 
 
 def test_the_email_is_normalized_so_case_does_not_dodge_the_limit(limited):
-    for variant in ("ADMIN@EJEMPLO.ORG", "Admin@Ejemplo.org", " admin@ejemplo.org ", ADMIN_EMAIL, "ADMIN@ejemplo.org"):
+    for variant in (
+        "ADMIN@EJEMPLO.ORG",
+        "Admin@Ejemplo.org",
+        " admin@ejemplo.org ",
+        ADMIN_EMAIL,
+        "ADMIN@ejemplo.org",
+    ):
         with pytest.raises(UnauthorizedError):
             limited.login(variant, "mal", IP)
     with pytest.raises(TooManyAttemptsError):
@@ -167,7 +183,9 @@ def test_http_blocks_with_429_and_retry_after(api, admin):
     body = {"email": ADMIN_EMAIL, "password": "mal"}
     for _ in range(5):
         assert api.post("/api/v1/auth/login", json=body).status_code == 401
-    blocked = api.post("/api/v1/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+    blocked = api.post(
+        "/api/v1/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
+    )
     assert blocked.status_code == 429
     assert int(blocked.headers["Retry-After"]) > 0
     assert "Demasiados intentos" in blocked.json()["detail"]

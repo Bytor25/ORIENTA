@@ -16,9 +16,10 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, Callable
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
 
 from app.ingestion.topics import READINGS_FILTER, station_from_readings_topic
 
@@ -42,7 +43,7 @@ class MqttConfig:
     keepalive: int = 60
 
     @classmethod
-    def from_settings(cls, settings: "Settings") -> "MqttConfig":
+    def from_settings(cls, settings: Settings) -> MqttConfig:
         return cls(
             host=settings.mqtt_host,
             port=settings.mqtt_port,
@@ -71,7 +72,7 @@ class MqttSubscriber:
         config: MqttConfig,
         on_message: MessageHandler,
         client_factory: Callable[[str], Any] | None = None,
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         if not config.host:
             raise ValueError("MQTT_HOST no está configurado")
@@ -144,7 +145,9 @@ class MqttSubscriber:
 
     # -- callbacks de paho (v2) ----------------------------------------------
 
-    def _on_connect(self, client: Any, userdata: Any, flags: Any, reason_code: Any, properties: Any = None) -> None:
+    def _on_connect(
+        self, client: Any, userdata: Any, flags: Any, reason_code: Any, properties: Any = None
+    ) -> None:
         if getattr(reason_code, "is_failure", False):
             LOGGER.error("Conexión al bróker rechazada: %s", reason_code)
             return
@@ -156,7 +159,14 @@ class MqttSubscriber:
         client.subscribe(self._config.topic_filter, qos=self._config.qos)
         LOGGER.info("Conectado al bróker; suscrito a %s", self._config.topic_filter)
 
-    def _on_disconnect(self, client: Any, userdata: Any, disconnect_flags: Any, reason_code: Any = None, properties: Any = None) -> None:
+    def _on_disconnect(
+        self,
+        client: Any,
+        userdata: Any,
+        disconnect_flags: Any,
+        reason_code: Any = None,
+        properties: Any = None,
+    ) -> None:
         if self._stopping:
             with self._lock:
                 self._connected = False

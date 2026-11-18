@@ -5,6 +5,5 @@ export const stationsApi = {
   list: (signal?: AbortSignal) => apiGet<Station[]>("/stations", signal),
   get: (id: string, signal?: AbortSignal) =>
     apiGet<Station>(`/stations/${encodeURIComponent(id)}`, signal),
-  summary: (signal?: AbortSignal) =>
-    apiGet<DashboardSummary>("/dashboard/summary", signal),
+  summary: (signal?: AbortSignal) => apiGet<DashboardSummary>("/dashboard/summary", signal),
 };

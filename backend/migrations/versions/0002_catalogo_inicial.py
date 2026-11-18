@@ -6,6 +6,7 @@ Create Date: 2026-11-18
 
 Los rangos físicos y los valores centinela quedan sin definir (ver ``app/db/seed.py``).
 """
+
 from alembic import op
 
 from app.db.seed import seed_catalog

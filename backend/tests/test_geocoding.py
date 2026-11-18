@@ -18,14 +18,23 @@ def test_search_parses_places_and_sends_an_identifying_user_agent():
     def handler(request: httpx.Request) -> httpx.Response:
         seen["url"] = str(request.url)
         seen["agent"] = request.headers["user-agent"]
-        return httpx.Response(200, json=[
-            {"lat": "6.1552", "lon": "-75.3738", "display_name": "Rionegro, Antioquia, Colombia"},
-            {"lat": "malo", "lon": "x", "display_name": "ignorado"},
-            {"sin": "campos"},
-        ])
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "lat": "6.1552",
+                    "lon": "-75.3738",
+                    "display_name": "Rionegro, Antioquia, Colombia",
+                },
+                {"lat": "malo", "lon": "x", "display_name": "ignorado"},
+                {"sin": "campos"},
+            ],
+        )
 
     places = make(handler).search("Calle 50, Rionegro")
-    assert [(p.latitude, p.longitude, p.address) for p in places] == [(6.1552, -75.3738, "Rionegro, Antioquia, Colombia")]
+    assert [(p.latitude, p.longitude, p.address) for p in places] == [
+        (6.1552, -75.3738, "Rionegro, Antioquia, Colombia")
+    ]
     assert seen["agent"] == DEFAULT_USER_AGENT
     assert "countrycodes=co" in seen["url"] and "format=jsonv2" in seen["url"]
 
@@ -63,7 +72,8 @@ def test_requests_are_spaced_at_least_one_second_apart():
 
     geocoder = make(
         lambda request: httpx.Response(200, json=[]),
-        monotonic=lambda: clock["now"], sleep=sleep,
+        monotonic=lambda: clock["now"],
+        sleep=sleep,
     )
     geocoder.search("uno")  # primera: sin espera
     clock["now"] += 0.3

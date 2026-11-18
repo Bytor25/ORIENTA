@@ -28,9 +28,10 @@ import copy
 import json
 import logging
 import random
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
-from typing import Any, Mapping
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from .payloads import format_ts
 
@@ -70,9 +71,7 @@ class Fault:
 def parse_fault(spec: str) -> Fault:
     parts = [p.strip() for p in spec.split(":")]
     if len(parts) < 2 or not parts[0] or not parts[1]:
-        raise ValueError(
-            f"Fallo inválido '{spec}': use estacion:modo[:opcion=valor ...]"
-        )
+        raise ValueError(f"Fallo inválido '{spec}': use estacion:modo[:opcion=valor ...]")
     station, mode = parts[0], parts[1]
     if mode not in MODES:
         raise ValueError(f"Modo '{mode}' desconocido; opciones: {', '.join(MODES)}")
@@ -116,7 +115,7 @@ def _pick(options: Mapping[str, str], variants: tuple[str, ...], tick: int) -> s
 
 
 def _bad_timestamp(variant: str, now: datetime, tick: int) -> str:
-    utc = now.astimezone(timezone.utc)
+    utc = now.astimezone(UTC)
     if variant == "no_timezone":
         return utc.strftime("%Y-%m-%d %H:%M:%S")
     if variant == "offset":
@@ -144,9 +143,7 @@ def _sensor_fault(message: dict[str, Any], options: Mapping[str, str]) -> None:
         sensors[sensor]["error_code"] = int(options.get("code", 2))
 
 
-def _invalid_message(
-    message: dict[str, Any], variant: str
-) -> str:
+def _invalid_message(message: dict[str, Any], variant: str) -> str:
     """Devuelve el texto a publicar (puede no ser JSON válido)."""
     broken = copy.deepcopy(message)
     sensors: dict[str, dict[str, Any]] = broken["sensors"]

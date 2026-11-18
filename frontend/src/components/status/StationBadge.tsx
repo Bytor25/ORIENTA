@@ -25,7 +25,12 @@ const sensorTone: Record<SensorState, string> = {
 
 export function SensorBadge({ state }: { state: SensorState }) {
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset", sensorTone[state])}>
+    <span
+      className={cn(
+        "rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset",
+        sensorTone[state],
+      )}
+    >
       {sensorStateLabels[state]}
     </span>
   );

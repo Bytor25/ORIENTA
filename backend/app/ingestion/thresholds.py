@@ -7,7 +7,7 @@ umbrales no genera alertas. Un valor igual al umbral no lo supera.
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 from app.ingestion.models import AlertKind, AlertLevel, Threshold
 

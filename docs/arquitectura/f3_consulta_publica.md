@@ -30,7 +30,7 @@
 | Pendiente | Nota |
 |-----------|------|
 | Revisión visual en navegador y en celular | No hecha |
-| Botón *Generar archivo de descarga* (V-05) | La vista no existe |
+| Botón *Generar archivo de descarga* (V-05) | Hecho: ver `f3_3_descargas.md` |
 | Correo de contacto del pie (`PA-43`) | Variable `NEXT_PUBLIC_CONTACT_EMAIL`; hoy dice "por definir" |
 | Color por última lectura o promedio (`PC-22`, `PA-24`) | Se usa el nivel de alerta ya calculado en F2.6 |
 | Agregación en PostgreSQL | La rama de `postgresql` en `_bucket` no se ha probado (`SPK-03`); usar agregados continuos de TimescaleDB para 1y y 2y |

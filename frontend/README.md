@@ -47,7 +47,7 @@ src/
 
 - `src/api/http.ts` centraliza llamadas HTTP (`credentials: include`).
 - `src/api/errors.ts` traduce errores de backend a `ApiError` y soporta
-	Problem Details y errores de validacion de FastAPI.
+  Problem Details y errores de validacion de FastAPI.
 - `src/api/services/*.ts` organiza endpoints por dominio.
 
 ## Compatibilidad temporal

@@ -11,8 +11,8 @@ from app.schemas.admin import (
     SensorCreateIn,
     SensorOut,
     SensorUpdateIn,
-    VariableInfoOut,
     VariableIn,
+    VariableInfoOut,
     VariableSummaryOut,
 )
 
@@ -26,10 +26,22 @@ def _variable(v: VariableIn) -> NewVariable:
 
 def to_out(sensor: SensorRecord) -> SensorOut:
     return SensorOut(
-        key=sensor.key, short_name=sensor.short_name, manufacturer=sensor.manufacturer, model=sensor.model,
-        datasheet_url=sensor.datasheet_url, active=sensor.active, station_count=sensor.station_count,
+        key=sensor.key,
+        short_name=sensor.short_name,
+        manufacturer=sensor.manufacturer,
+        model=sensor.model,
+        datasheet_url=sensor.datasheet_url,
+        active=sensor.active,
+        station_count=sensor.station_count,
         variables=[
-            VariableInfoOut(key=v.key, name=v.name, symbol=v.symbol, unit=v.unit, minimum=v.minimum, maximum=v.maximum)
+            VariableInfoOut(
+                key=v.key,
+                name=v.name,
+                symbol=v.symbol,
+                unit=v.unit,
+                minimum=v.minimum,
+                maximum=v.maximum,
+            )
             for v in sensor.variables
         ],
     )
@@ -38,7 +50,10 @@ def to_out(sensor: SensorRecord) -> SensorOut:
 @public_router.get("/variables", response_model=list[VariableSummaryOut])
 def list_variables(service: CatalogServiceDep) -> list[VariableSummaryOut]:
     """Variables del catálogo (clave, nombre, símbolo y unidad), para filtros y umbrales."""
-    return [VariableSummaryOut(key=v.key, name=v.name, symbol=v.symbol, unit=v.unit) for v in service.list_variables()]
+    return [
+        VariableSummaryOut(key=v.key, name=v.name, symbol=v.symbol, unit=v.unit)
+        for v in service.list_variables()
+    ]
 
 
 @admin_router.get("/sensors", response_model=list[SensorOut])
@@ -51,8 +66,12 @@ def create_sensor(body: SensorCreateIn, admin: AdminDep, service: CatalogService
     return to_out(
         service.create_sensor(
             NewSensor(
-                short_name=body.short_name, model=body.model, manufacturer=body.manufacturer,
-                datasheet_url=body.datasheet_url, key=body.key, variables=[_variable(v) for v in body.variables],
+                short_name=body.short_name,
+                model=body.model,
+                manufacturer=body.manufacturer,
+                datasheet_url=body.datasheet_url,
+                key=body.key,
+                variables=[_variable(v) for v in body.variables],
             )
         )
     )
@@ -64,14 +83,20 @@ def get_sensor(key: str, admin: AdminDep, service: CatalogServiceDep) -> SensorO
 
 
 @admin_router.patch("/sensors/{key}", response_model=SensorOut)
-def update_sensor(key: str, body: SensorUpdateIn, admin: AdminDep, service: CatalogServiceDep) -> SensorOut:
+def update_sensor(
+    key: str, body: SensorUpdateIn, admin: AdminDep, service: CatalogServiceDep
+) -> SensorOut:
     return to_out(
         service.update_sensor(
             key,
             SensorChanges(
-                short_name=body.short_name, model=body.model, manufacturer=body.manufacturer,
-                datasheet_url=body.datasheet_url, active=body.active,
-                variables=[_variable(v) for v in body.variables], remove_variables=body.remove_variables,
+                short_name=body.short_name,
+                model=body.model,
+                manufacturer=body.manufacturer,
+                datasheet_url=body.datasheet_url,
+                active=body.active,
+                variables=[_variable(v) for v in body.variables],
+                remove_variables=body.remove_variables,
             ),
         )
     )
@@ -84,7 +109,9 @@ def delete_sensor(key: str, admin: AdminDep, service: CatalogServiceDep) -> None
 
 
 @admin_router.get("/stations/{station_id}/sensors", response_model=list[SensorOut])
-def station_sensors(station_id: int, admin: AdminDep, service: AssignmentServiceDep) -> list[SensorOut]:
+def station_sensors(
+    station_id: int, admin: AdminDep, service: AssignmentServiceDep
+) -> list[SensorOut]:
     return [to_out(s) for s in service.list_for_station(station_id)]
 
 
@@ -96,6 +123,8 @@ def assign_sensors(
 
 
 @admin_router.delete("/stations/{station_id}/sensors/{key}", response_model=list[SensorOut])
-def retire_sensor(station_id: int, key: str, admin: AdminDep, service: AssignmentServiceDep) -> list[SensorOut]:
+def retire_sensor(
+    station_id: int, key: str, admin: AdminDep, service: AssignmentServiceDep
+) -> list[SensorOut]:
     """Retira el sensor de la estación; sus lecturas se conservan (RF-251)."""
     return [to_out(s) for s in service.retire(admin, station_id, key)]

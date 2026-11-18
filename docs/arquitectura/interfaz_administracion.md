@@ -33,8 +33,8 @@ Se retiró la pantalla pública *Alertas* del prototipo (datos simulados).
 | Pendiente | Nota |
 |-----------|------|
 | Ajustar a los mockups | Textos, orden, componentes |
-| Perfil y restablecer contraseña (V-11, V-21), administradores (V-33), autoeliminación de cuenta (V-19) | El servidor aún no existe para varios (activación por correo, `PA-48`) |
-| Analítica (calibración, estimación) y descarga de archivos (V-05) | No iniciados |
+| Listado, edición y eliminación de otros administradores (V-33 a V-35) | Perfil, contraseña, recuperación, registro y eliminación de cuenta ya están: ver `f3_4_f3_5_cuentas.md` |
+| Analítica (calibración, estimación) | No iniciada. La descarga de archivos (V-05) ya está: ver `f3_3_descargas.md` |
 | Eliminar un formato MQTT | No hay endpoint: solo se puede dejar de usar |
 | Pruebas automáticas de interfaz | No hay |
 | Limitar intentos de inicio de sesión (`RQ-05`) | **Hecho**: ver `limite_intentos_login.md`. Falta configurar el proxy al desplegar |

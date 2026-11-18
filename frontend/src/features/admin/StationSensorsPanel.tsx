@@ -13,8 +13,12 @@ export function StationSensorsPanel({ stationId }: { stationId: number }) {
   const [msg, setMsg] = useState({ ok: true, text: "" });
 
   const load = useCallback(() => {
-    adminGet<SensorInfo[]>(`/admin/stations/${stationId}/sensors`).then(setAssigned).catch(() => undefined);
-    adminGet<SensorInfo[]>("/admin/sensors").then(setCatalog).catch(() => undefined);
+    adminGet<SensorInfo[]>(`/admin/stations/${stationId}/sensors`)
+      .then(setAssigned)
+      .catch(() => undefined);
+    adminGet<SensorInfo[]>("/admin/sensors")
+      .then(setCatalog)
+      .catch(() => undefined);
   }, [stationId]);
   useEffect(load, [load]);
 
@@ -27,7 +31,10 @@ export function StationSensorsPanel({ stationId }: { stationId: number }) {
     } catch (e) {
       setMsg({
         ok: false,
-        text: e instanceof AdminApiError ? Object.values(e.fields)[0] ?? e.message : "No fue posible completar la acción",
+        text:
+          e instanceof AdminApiError
+            ? (Object.values(e.fields)[0] ?? e.message)
+            : "No fue posible completar la acción",
       });
     }
   }
@@ -42,12 +49,16 @@ export function StationSensorsPanel({ stationId }: { stationId: number }) {
         {assigned.map((s) => (
           <li key={s.key} className="flex items-center justify-between gap-3 py-2 text-sm">
             <span>
-              {s.short_name} <span className="text-slate-400">({s.variables.map((v) => v.key).join(", ")})</span>
+              {s.short_name}{" "}
+              <span className="text-slate-400">({s.variables.map((v) => v.key).join(", ")})</span>
             </span>
             <button
               className="text-xs text-red-600 hover:underline"
               onClick={() =>
-                run(() => adminSend("DELETE", `/admin/stations/${stationId}/sensors/${s.key}`), "Sensor retirado; sus lecturas se conservan")
+                run(
+                  () => adminSend("DELETE", `/admin/stations/${stationId}/sensors/${s.key}`),
+                  "Sensor retirado; sus lecturas se conservan",
+                )
               }
             >
               Retirar
@@ -64,7 +75,9 @@ export function StationSensorsPanel({ stationId }: { stationId: number }) {
                 <input
                   type="checkbox"
                   checked={pick.includes(s.key)}
-                  onChange={(e) => setPick(e.target.checked ? [...pick, s.key] : pick.filter((k) => k !== s.key))}
+                  onChange={(e) =>
+                    setPick(e.target.checked ? [...pick, s.key] : pick.filter((k) => k !== s.key))
+                  }
                 />
                 {s.short_name}
               </label>
@@ -73,14 +86,22 @@ export function StationSensorsPanel({ stationId }: { stationId: number }) {
           <Button
             className="mt-3"
             disabled={pick.length === 0}
-            onClick={() => run(() => adminSend("POST", `/admin/stations/${stationId}/sensors`, { sensors: pick }), "Sensores agregados")}
+            onClick={() =>
+              run(
+                () => adminSend("POST", `/admin/stations/${stationId}/sensors`, { sensors: pick }),
+                "Sensores agregados",
+              )
+            }
           >
             Agregar
           </Button>
         </div>
       )}
       {msg.text && (
-        <p role={msg.ok ? "status" : "alert"} className={`mt-3 text-sm ${msg.ok ? "text-emerald-700" : "text-red-600"}`}>
+        <p
+          role={msg.ok ? "status" : "alert"}
+          className={`mt-3 text-sm ${msg.ok ? "text-emerald-700" : "text-red-600"}`}
+        >
           {msg.text}
         </p>
       )}

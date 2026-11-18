@@ -10,7 +10,6 @@ from app.auth.service import INVALID_CREDENTIALS, AuthService
 from app.auth.store import AdminStore
 from app.core.exceptions import InvalidValidationError, ResourceConflictError, UnauthorizedError
 from app.db import tables as t
-
 from conftest import ADMIN_EMAIL, ADMIN_PASSWORD
 
 # -- contraseñas ----------------------------------------------------------------------
@@ -70,7 +69,9 @@ def test_create_admin_rejects_weak_passwords_and_duplicates(auth_service):
     assert "política" in weak.value.message
     auth_service.create_admin("Ana", "ana@ejemplo.org", ADMIN_PASSWORD)
     with pytest.raises(ResourceConflictError):
-        auth_service.create_admin("Otra", "ANA@ejemplo.org", ADMIN_PASSWORD)  # mismo correo normalizado
+        auth_service.create_admin(
+            "Otra", "ANA@ejemplo.org", ADMIN_PASSWORD
+        )  # mismo correo normalizado
 
 
 def test_login_returns_a_token_and_authenticate_accepts_it(auth_service, admin):
@@ -100,7 +101,9 @@ def test_login_uses_the_same_error_for_every_failure(auth_service, admin, db_eng
     # Cuentas en estado New y Deleted tampoco inician sesión (RF-07) y no se distinguen.
     store = AdminStore(db_engine)
     for state, email in (("New", "nueva@ejemplo.org"), ("Deleted", "borrada@ejemplo.org")):
-        store.create_admin("X", email, passwords.hash_password(ADMIN_PASSWORD), state, auth_service._now())
+        store.create_admin(
+            "X", email, passwords.hash_password(ADMIN_PASSWORD), state, auth_service._now()
+        )
         with pytest.raises(UnauthorizedError) as error:
             auth_service.login(email, ADMIN_PASSWORD)
         messages.add(error.value.message)
@@ -111,7 +114,9 @@ def test_a_missing_account_still_runs_a_password_verification(auth_service, monk
     """Para igualar los tiempos de respuesta (RQ-09, RQ-45)."""
     calls = []
     original = passwords.verify_password
-    monkeypatch.setattr(passwords, "verify_password", lambda h, p: calls.append(h) or original(h, p))
+    monkeypatch.setattr(
+        passwords, "verify_password", lambda h, p: calls.append(h) or original(h, p)
+    )
     with pytest.raises(UnauthorizedError):
         auth_service.login("nadie@ejemplo.org", "Cualquiera-1")
     assert calls == [passwords.DUMMY_HASH]
@@ -124,7 +129,12 @@ def test_logout_invalidates_the_session_in_the_server(auth_service, admin):
 
 
 def test_the_session_expires_after_the_absolute_limit(db_engine, admin, clock):
-    service = AuthService(AdminStore(db_engine), session_ttl=timedelta(hours=1), idle_timeout=timedelta(hours=5), now_fn=clock)
+    service = AuthService(
+        AdminStore(db_engine),
+        session_ttl=timedelta(hours=1),
+        idle_timeout=timedelta(hours=5),
+        now_fn=clock,
+    )
     token, _ = service.login(ADMIN_EMAIL, ADMIN_PASSWORD)
     clock.advance(minutes=59)
     assert service.authenticate(token) is not None
@@ -133,7 +143,12 @@ def test_the_session_expires_after_the_absolute_limit(db_engine, admin, clock):
 
 
 def test_the_session_expires_after_inactivity_but_activity_extends_it(db_engine, admin, clock):
-    service = AuthService(AdminStore(db_engine), session_ttl=timedelta(hours=12), idle_timeout=timedelta(minutes=30), now_fn=clock)
+    service = AuthService(
+        AdminStore(db_engine),
+        session_ttl=timedelta(hours=12),
+        idle_timeout=timedelta(minutes=30),
+        now_fn=clock,
+    )
     token, _ = service.login(ADMIN_EMAIL, ADMIN_PASSWORD)
     for _ in range(3):
         clock.advance(minutes=20)  # con actividad cada 20 min no vence
@@ -164,9 +179,11 @@ def test_verify_password(auth_service, admin):
 
 
 def test_login_sets_a_httponly_samesite_cookie(api, admin):
-    response = api.post("/api/v1/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+    response = api.post(
+        "/api/v1/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
+    )
     assert response.status_code == 200
-    assert response.json() == {"name": "Ana Pérez", "email": ADMIN_EMAIL}
+    assert response.json() == {"name": "Ana Pérez", "email": ADMIN_EMAIL, "role": "admin"}
     cookie = response.headers["set-cookie"].lower()
     assert "idi_session=" in cookie
     assert "httponly" in cookie

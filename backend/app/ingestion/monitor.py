@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timedelta, timezone
-from typing import Callable
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 from app.ingestion.models import AlertKind, StationState
 from app.ingestion.ports import AlertEpisodes, IngestionStore, StationDirectory
@@ -35,7 +35,7 @@ class ConnectionMonitor:
         store: IngestionStore,
         alerts: AlertEpisodes,
         max_silence: timedelta | Callable[[], timedelta] = DEFAULT_MAX_SILENCE,
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._directory = directory
         self._store = store
@@ -67,7 +67,9 @@ class ConnectionMonitor:
             LOGGER.warning("Estación %s desconectada", station.code)
         return disconnected
 
-    def run_forever(self, every: timedelta = timedelta(seconds=30), stop: threading.Event | None = None) -> None:
+    def run_forever(
+        self, every: timedelta = timedelta(seconds=30), stop: threading.Event | None = None
+    ) -> None:
         """Revisa cada ``every`` hasta que ``stop`` se active (para el proceso de ingesta)."""
         stop = stop or threading.Event()
         while not stop.wait(every.total_seconds()):
@@ -91,7 +93,7 @@ class BrokerLinkMonitor:
         alerts: AlertEpisodes,
         status_fn: Callable[[], dict],
         grace: timedelta = timedelta(seconds=60),
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._alerts = alerts
         self._status = status_fn
@@ -112,9 +114,13 @@ class BrokerLinkMonitor:
         if now - self._since < self._grace:
             return False
         self._alerts.open_episode(
-            AlertKind.BROKER_DISCONNECTED, None,
+            AlertKind.BROKER_DISCONNECTED,
+            None,
             f"La plataforma perdió la conexión con el bróker MQTT hace {int((now - self._since).total_seconds())} segundos "
             "y no recibe mensajes de las estaciones; se reconectará sola.",
-            {"since": self._since.isoformat(), "disconnect_count": status.get("disconnect_count", 0)},
+            {
+                "since": self._since.isoformat(),
+                "disconnect_count": status.get("disconnect_count", 0),
+            },
         )
         return True

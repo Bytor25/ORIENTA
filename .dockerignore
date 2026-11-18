@@ -1,0 +1,22 @@
+# Contexto de construcción del backend = raíz del repositorio. Solo se envía lo que la imagen necesita.
+.git
+.idea
+.venv
+**/node_modules
+**/.next
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.coverage
+**/*.db
+backend/var
+backend/.env
+.env
+documentos
+docs
+frontend
+simulator
+infra
+scripts
+**/tests

@@ -30,7 +30,9 @@ def parse_path(path: str) -> tuple[Segment, ...]:
     for token in path.split("."):
         match = _TOKEN.match(token)
         if not match:
-            raise PathError(f"'{token}' no es válido: use letras, números, guion o guion bajo, y [n] para listas")
+            raise PathError(
+                f"'{token}' no es válido: use letras, números, guion o guion bajo, y [n] para listas"
+            )
         segments.append(match.group(1))
         for index in _INDEX.findall(match.group(2)):
             if int(index) > MAX_INDEX:

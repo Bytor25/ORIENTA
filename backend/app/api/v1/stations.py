@@ -23,9 +23,7 @@ async def get_station(station_id: str, provider: ProviderDependency) -> Station:
 
 
 @router.get("/{station_id}/latest", response_model=Measurement)
-async def latest_measurement(
-    station_id: str, provider: ProviderDependency
-) -> Measurement:
+async def latest_measurement(station_id: str, provider: ProviderDependency) -> Measurement:
     measurement = await MeasurementService(provider).latest(station_id)
     if not measurement:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Station or measurement not found")

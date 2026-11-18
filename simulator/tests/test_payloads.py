@@ -1,6 +1,6 @@
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -13,7 +13,7 @@ from idi_simulator.payloads import (
     status_topic,
 )
 
-NOW = datetime(2026, 11, 18, 14, 30, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 18, 14, 30, 0, tzinfo=UTC)
 
 
 def test_topics_follow_the_contract():

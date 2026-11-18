@@ -13,9 +13,9 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Callable
+from datetime import UTC, datetime, timedelta
 
 from app.auth.service import AdminPrincipal
 from app.core.exceptions import InvalidValidationError, ResourceNotFoundError
@@ -35,10 +35,18 @@ class SettingSpec:
 
 SETTINGS: dict[str, SettingSpec] = {
     "update_interval_seconds": SettingSpec(
-        "update_interval_seconds", 30, 5, 3600, "Intervalo de actualización de los datos mostrados (s)"
+        "update_interval_seconds",
+        30,
+        5,
+        3600,
+        "Intervalo de actualización de los datos mostrados (s)",
     ),
     "max_silence_seconds": SettingSpec(
-        "max_silence_seconds", 600, 120, 86400, "Tiempo máximo sin mensajes antes de la desconexión (s)"
+        "max_silence_seconds",
+        600,
+        120,
+        86400,
+        "Tiempo máximo sin mensajes antes de la desconexión (s)",
     ),
 }
 
@@ -48,7 +56,7 @@ class ConfigService:
         self,
         repository: SqlConfigRepository,
         stations: SqlStationRepository,
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._repo = repository
         self._stations = stations
@@ -65,8 +73,14 @@ class ConfigService:
             except ValueError:
                 value = spec.default
             result.append(
-                {"key": spec.key, "label": spec.label, "value": value, "default": spec.default,
-                 "minimum": spec.minimum, "maximum": spec.maximum}
+                {
+                    "key": spec.key,
+                    "label": spec.label,
+                    "value": value,
+                    "default": spec.default,
+                    "minimum": spec.minimum,
+                    "maximum": spec.maximum,
+                }
             )
         return result
 
@@ -128,13 +142,19 @@ class ConfigService:
             raise InvalidValidationError("Los umbrales no son válidos", {"fields": problems})
 
     def set_threshold(
-        self, admin: AdminPrincipal, variable: str, warning: float | None, critical: float | None,
+        self,
+        admin: AdminPrincipal,
+        variable: str,
+        warning: float | None,
+        critical: float | None,
         station_id: int | None = None,
     ) -> ThresholdRecord:
         variable_id = self._variable(variable)
         station_id = self._station(station_id)
         self._check(warning, critical)
-        self._repo.upsert_threshold(variable_id, station_id, warning, critical, admin.id, self._now())
+        self._repo.upsert_threshold(
+            variable_id, station_id, warning, critical, admin.id, self._now()
+        )
         return next(r for r in self._repo.list_thresholds() if r.variable == variable)
 
     def clear_threshold(self, variable: str, station_id: int | None = None) -> None:

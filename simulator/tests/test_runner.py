@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -8,7 +8,7 @@ from idi_simulator.faults import parse_fault
 from idi_simulator.payloads import SimStation, default_station_codes
 from idi_simulator.runner import DEFAULT_INTERVAL_SECONDS, Simulator
 
-START = datetime(2026, 11, 18, 14, 0, 0, tzinfo=timezone.utc)
+START = datetime(2026, 11, 18, 14, 0, 0, tzinfo=UTC)
 
 
 class FakePublisher:
@@ -121,9 +121,7 @@ def test_overrides_can_push_a_variable_over_a_threshold():
 
 
 def test_cli_dry_run_prints_valid_messages(capsys, validator):
-    code = main(
-        ["--dry-run", "--stations", "2", "--ticks", "2", "--interval", "0", "--seed", "1"]
-    )
+    code = main(["--dry-run", "--stations", "2", "--ticks", "2", "--interval", "0", "--seed", "1"])
     assert code == 0
     lines = capsys.readouterr().out.strip().splitlines()
     assert len(lines) == 4
@@ -136,9 +134,17 @@ def test_cli_dry_run_prints_valid_messages(capsys, validator):
 def test_cli_accepts_faults_and_overrides(capsys):
     code = main(
         [
-            "--dry-run", "--stations", "1", "--ticks", "1", "--interval", "0",
-            "--fault", "est-001:sensor_fault:sensor=honeywell",
-            "--override", "temperature=45@est-001",
+            "--dry-run",
+            "--stations",
+            "1",
+            "--ticks",
+            "1",
+            "--interval",
+            "0",
+            "--fault",
+            "est-001:sensor_fault:sensor=honeywell",
+            "--override",
+            "temperature=45@est-001",
         ]
     )
     assert code == 0

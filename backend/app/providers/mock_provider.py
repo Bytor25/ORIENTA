@@ -31,7 +31,9 @@ class MockProvider(SensorDataProvider):
             Station(
                 id="station-river",
                 name="Estación Río",
-                location=Location(latitude=4.6533, longitude=-74.1078, description="Corredor hídrico"),
+                location=Location(
+                    latitude=4.6533, longitude=-74.1078, description="Corredor hídrico"
+                ),
                 status=StationStatus.ONLINE,
                 last_update=self.now - timedelta(minutes=4),
             ),
@@ -56,9 +58,7 @@ class MockProvider(SensorDataProvider):
             return None
         return self._reading(station, station.last_update, 0)
 
-    async def get_measurements(
-        self, station_id: str, time_range: str
-    ) -> list[Measurement]:
+    async def get_measurements(self, station_id: str, time_range: str) -> list[Measurement]:
         station = await self.get_station(station_id)
         if not station:
             return []
@@ -83,15 +83,33 @@ class MockProvider(SensorDataProvider):
 
     async def get_alerts(self) -> list[Alert]:
         return [
-            Alert(id="alert-1", station_id="station-center", variable="pm25",
-                  severity=AlertSeverity.WARNING, message="PM2.5 por encima del nivel recomendado",
-                  value=38.4, timestamp=self.now - timedelta(minutes=12)),
-            Alert(id="alert-2", station_id="station-hills", variable="connection",
-                  severity=AlertSeverity.CRITICAL, message="Estación sin comunicación",
-                  value=0, timestamp=self.now - timedelta(hours=5)),
-            Alert(id="alert-3", station_id="station-north", variable="co2",
-                  severity=AlertSeverity.INFO, message="Incremento moderado de CO₂",
-                  value=721, timestamp=self.now - timedelta(hours=2)),
+            Alert(
+                id="alert-1",
+                station_id="station-center",
+                variable="pm25",
+                severity=AlertSeverity.WARNING,
+                message="PM2.5 por encima del nivel recomendado",
+                value=38.4,
+                timestamp=self.now - timedelta(minutes=12),
+            ),
+            Alert(
+                id="alert-2",
+                station_id="station-hills",
+                variable="connection",
+                severity=AlertSeverity.CRITICAL,
+                message="Estación sin comunicación",
+                value=0,
+                timestamp=self.now - timedelta(hours=5),
+            ),
+            Alert(
+                id="alert-3",
+                station_id="station-north",
+                variable="co2",
+                severity=AlertSeverity.INFO,
+                message="Incremento moderado de CO₂",
+                value=721,
+                timestamp=self.now - timedelta(hours=2),
+            ),
         ]
 
     def _reading(self, station: Station, timestamp: datetime, index: int) -> Measurement:

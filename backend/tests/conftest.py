@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -39,7 +39,7 @@ def client() -> TestClient:
 
 class Clock:
     def __init__(self):
-        self.now = datetime(2026, 11, 18, 14, 0, 0, tzinfo=timezone.utc)
+        self.now = datetime(2026, 11, 18, 14, 0, 0, tzinfo=UTC)
 
     def __call__(self):
         return self.now
@@ -59,7 +59,8 @@ def db_engine():
     t.metadata.create_all(engine)
     with engine.begin() as conn:
         seed_catalog(conn)
-    return engine
+    yield engine
+    engine.dispose()  # cierra las conexiones: evita avisos de recursos sin cerrar
 
 
 class FakeBroker:
@@ -129,8 +130,12 @@ def admin(auth_service):
 @pytest.fixture
 def station_service(db_engine, broker, auth_service, clock) -> StationAdminService:
     return StationAdminService(
-        SqlStationRepository(db_engine), broker, SqlStore(db_engine, now_fn=clock),
-        auth_service, area=AreaBounds(), now_fn=clock,
+        SqlStationRepository(db_engine),
+        broker,
+        SqlStore(db_engine, now_fn=clock),
+        auth_service,
+        area=AreaBounds(),
+        now_fn=clock,
     )
 
 

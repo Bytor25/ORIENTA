@@ -1,0 +1,34 @@
+# Ruff: linter y formateador de todo el Python del repositorio (documento fundacional, sección 5.7).
+# Se ejecuta desde la raíz:  ruff check .   y   ruff format --check .
+line-length = 100
+target-version = "py313"
+extend-exclude = ["documentos", "docs", "frontend", ".venv", "node_modules", "backend/var"]
+
+[lint]
+# E, F, W (pycodestyle y pyflakes), I (imports), N (nombres), UP (sintaxis moderna), B (errores
+# probables), S (seguridad), SIM (simplificar) y ASYNC. Pendientes de adoptar por etapas: D
+# (docstrings de módulos públicos) y mypy en modo estricto.
+select = ["E", "F", "W", "I", "N", "UP", "B", "S", "SIM", "ASYNC"]
+ignore = [
+    # El formateador ya ajusta el código a 100 caracteres; las líneas que quedan más largas son
+    # textos en español y comentarios que no se pueden partir solos (así lo recomienda Ruff).
+    "E501",
+    "N818",  # AppBaseException es el nombre base de las excepciones de la aplicación desde el inicio
+]
+
+[lint.per-file-ignores]
+# Las pruebas usan assert y contraseñas ficticias a propósito.
+"**/tests/**" = ["S101", "S105", "S106"]
+# Nombres de campo de formulario (new_password, current_password), no contraseñas.
+"backend/app/auth/accounts.py" = ["S106"]
+"backend/app/downloads/service.py" = ["S106"]  # captcha_token es un campo, no una contraseña
+"backend/app/providers/mock_provider.py" = ["S311"]  # datos simulados, no criptografía
+# El simulador usa números pseudoaleatorios para simular, no para seguridad.
+"simulator/**" = ["S311"]
+
+[lint.flake8-bugbear]
+# FastAPI define los parámetros con Query(), Depends() y Header() en los argumentos por defecto.
+extend-immutable-calls = ["fastapi.Query", "fastapi.Depends", "fastapi.Header"]
+
+[lint.isort]
+known-first-party = ["app", "idi_simulator", "conftest"]

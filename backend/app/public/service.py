@@ -30,7 +30,9 @@ class PublicService:
         self._repo = repo
         self._clock = clock or (lambda: datetime.now().astimezone())
 
-    def series(self, stations: list[str] | None, sensor: str, variable: str, time_range: str) -> list[StationSeries]:
+    def series(
+        self, stations: list[str] | None, sensor: str, variable: str, time_range: str
+    ) -> list[StationSeries]:
         if time_range not in RANGES:
             raise PublicQueryError(f"Rango no válido; use uno de {', '.join(RANGES)}")
         if stations is not None and len(stations) > MAX_STATIONS_PER_CHART:

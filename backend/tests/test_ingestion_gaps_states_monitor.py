@@ -1,6 +1,6 @@
 """HU-2.2.5: huecos "sin datos" y estaciones desconectadas; estado de la estación (RN-15)."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.ingestion.gaps import DEFAULT_GAP_THRESHOLD, Gap, find_gaps
 from app.ingestion.memory import MemoryStore
@@ -8,7 +8,7 @@ from app.ingestion.models import AlertKind, SensorState, StationState
 from app.ingestion.monitor import DEFAULT_MAX_SILENCE, ConnectionMonitor
 from app.ingestion.states import compute_station_state
 
-T0 = datetime(2026, 11, 18, 14, 0, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 18, 14, 0, 0, tzinfo=UTC)
 
 
 def at(seconds: float) -> datetime:
@@ -19,7 +19,7 @@ def at(seconds: float) -> datetime:
 
 
 def test_threshold_is_60_seconds():
-    assert DEFAULT_GAP_THRESHOLD == timedelta(seconds=60)
+    assert timedelta(seconds=60) == DEFAULT_GAP_THRESHOLD
 
 
 def test_regular_30_second_messages_have_no_gaps():
@@ -65,7 +65,7 @@ def _store_with_active_station(last_message_at):
 
 
 def test_default_max_silence_is_10_minutes():
-    assert DEFAULT_MAX_SILENCE == timedelta(minutes=10)
+    assert timedelta(minutes=10) == DEFAULT_MAX_SILENCE
 
 
 def test_a_silent_station_becomes_no_data_with_one_alert():

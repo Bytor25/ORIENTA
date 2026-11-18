@@ -24,18 +24,45 @@ const LEGEND = [
 ];
 
 export function DashboardClient() {
-  const { data: stations, error, stale, hasData } = useAutoRefresh((signal) => publicApi.stations(signal));
+  const {
+    data: stations,
+    error,
+    stale,
+    hasData,
+  } = useAutoRefresh((signal) => publicApi.stations(signal));
 
   if (!hasData && error) return <ErrorState message={error} />;
   if (!stations) return <LoadingState label="Sincronizando estaciones…" />;
 
   const muted = stations.filter((s) => stationTone(s.state, s.alert_level).muted).length;
-  const inAlert = stations.filter((s) => !stationTone(s.state, s.alert_level).muted && s.alert_level !== "Ninguno");
+  const inAlert = stations.filter(
+    (s) => !stationTone(s.state, s.alert_level).muted && s.alert_level !== "Ninguno",
+  );
   const counts = [
-    { label: "Estaciones", value: stations.length, icon: RadioTower, color: "text-slate-700 bg-slate-100" },
-    { label: "Sin alerta", value: stations.length - muted - inAlert.length, icon: Activity, color: "text-emerald-700 bg-emerald-100" },
-    { label: "En alerta", value: inAlert.length, icon: TriangleAlert, color: "text-amber-700 bg-amber-100" },
-    { label: "Sin datos o sin conexión", value: muted, icon: WifiOff, color: "text-slate-600 bg-slate-100" },
+    {
+      label: "Estaciones",
+      value: stations.length,
+      icon: RadioTower,
+      color: "text-slate-700 bg-slate-100",
+    },
+    {
+      label: "Sin alerta",
+      value: stations.length - muted - inAlert.length,
+      icon: Activity,
+      color: "text-emerald-700 bg-emerald-100",
+    },
+    {
+      label: "En alerta",
+      value: inAlert.length,
+      icon: TriangleAlert,
+      color: "text-amber-700 bg-amber-100",
+    },
+    {
+      label: "Sin datos o sin conexión",
+      value: muted,
+      icon: WifiOff,
+      color: "text-slate-600 bg-slate-100",
+    },
   ];
 
   return (
@@ -69,7 +96,10 @@ export function DashboardClient() {
       ) : (
         <>
           <StationMap stations={stations} />
-          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600" aria-label="Leyenda del mapa">
+          <ul
+            className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600"
+            aria-label="Leyenda del mapa"
+          >
             {LEGEND.map((item) => (
               <li key={item.label} className="flex items-center gap-2">
                 <span className="h-3 w-3 rounded-full" style={{ background: item.color }} />

@@ -11,12 +11,20 @@ import { useAutoRefresh } from "@/lib/useAutoRefresh";
 import type { CatalogSensor } from "@/types/public";
 
 export function StationsClient() {
-  const { data: stations, error, stale, hasData } = useAutoRefresh((signal) => publicApi.stations(signal));
+  const {
+    data: stations,
+    error,
+    stale,
+    hasData,
+  } = useAutoRefresh((signal) => publicApi.stations(signal));
   const [catalog, setCatalog] = useState<CatalogSensor[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
-    publicApi.catalog(controller.signal).then(setCatalog).catch(() => undefined);
+    publicApi
+      .catalog(controller.signal)
+      .then(setCatalog)
+      .catch(() => undefined);
     return () => controller.abort();
   }, []);
 

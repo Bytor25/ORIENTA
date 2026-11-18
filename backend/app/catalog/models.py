@@ -13,7 +13,9 @@ class VariableInfo:
     name: str
     symbol: str
     unit: str
-    minimum: float | None  # rango físico en ese sensor (o el de la variable si el sensor no lo define)
+    minimum: (
+        float | None
+    )  # rango físico en ese sensor (o el de la variable si el sensor no lo define)
     maximum: float | None
 
 

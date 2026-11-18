@@ -12,6 +12,7 @@ omite en otros motores (por ejemplo, SQLite en las pruebas).
 sentencias siguen la documentación de TimescaleDB 2.x y hay que verificarlas
 antes de producción.
 """
+
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
@@ -29,7 +30,12 @@ SENSOR_STATES = ("Ok", "Warning", "Offline")
 def upgrade() -> None:
     op.create_table(
         "variable",
-        sa.Column("id", sa.SmallInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+        sa.Column(
+            "id",
+            sa.SmallInteger().with_variant(sa.Integer, "sqlite"),
+            primary_key=True,
+            autoincrement=True,
+        ),
         sa.Column("clave", sa.String(32), nullable=False, unique=True),
         sa.Column("nombre", sa.String(64), nullable=False),
         sa.Column("simbolo", sa.String(16), nullable=False),
@@ -40,7 +46,12 @@ def upgrade() -> None:
     )
     op.create_table(
         "sensor_catalogo",
-        sa.Column("id", sa.SmallInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+        sa.Column(
+            "id",
+            sa.SmallInteger().with_variant(sa.Integer, "sqlite"),
+            primary_key=True,
+            autoincrement=True,
+        ),
         sa.Column("clave", sa.String(32), nullable=False, unique=True),
         sa.Column("nombre_corto", sa.String(64), nullable=False),
         sa.Column("modelo", sa.String(128), nullable=False),
@@ -48,7 +59,9 @@ def upgrade() -> None:
     )
     op.create_table(
         "sensor_variable",
-        sa.Column("sensor_id", sa.SmallInteger, sa.ForeignKey("sensor_catalogo.id"), primary_key=True),
+        sa.Column(
+            "sensor_id", sa.SmallInteger, sa.ForeignKey("sensor_catalogo.id"), primary_key=True
+        ),
         sa.Column("variable_id", sa.SmallInteger, sa.ForeignKey("variable.id"), primary_key=True),
     )
     op.create_table(
@@ -63,21 +76,31 @@ def upgrade() -> None:
         sa.Column("nivel_alerta", sa.String(16), nullable=False, server_default="Ninguno"),
         sa.Column("primer_mensaje_en", sa.DateTime(timezone=True), nullable=True),
         sa.Column("ultimo_mensaje_en", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("creada_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "creada_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.Column("eliminada_en", sa.DateTime(timezone=True), nullable=True),
         sa.Column("motivo_eliminacion", sa.Text, nullable=True),
         sa.Column("version", sa.Integer, nullable=False, server_default="1"),
-        sa.CheckConstraint("estado IN ('" + "','".join(STATION_STATES) + "')", name="ck_estacion_estado"),
+        sa.CheckConstraint(
+            "estado IN ('" + "','".join(STATION_STATES) + "')", name="ck_estacion_estado"
+        ),
     )
     op.create_table(
         "estacion_sensor",
         sa.Column("estacion_id", sa.Integer, sa.ForeignKey("estacion.id"), primary_key=True),
-        sa.Column("sensor_id", sa.SmallInteger, sa.ForeignKey("sensor_catalogo.id"), primary_key=True),
+        sa.Column(
+            "sensor_id", sa.SmallInteger, sa.ForeignKey("sensor_catalogo.id"), primary_key=True
+        ),
         sa.Column("estado", sa.String(16), nullable=False, server_default="Offline"),
         sa.Column("ultimo_dato_en", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("asignado_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "asignado_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.Column("retirado_en", sa.DateTime(timezone=True), nullable=True),
-        sa.CheckConstraint("estado IN ('" + "','".join(SENSOR_STATES) + "')", name="ck_estacion_sensor_estado"),
+        sa.CheckConstraint(
+            "estado IN ('" + "','".join(SENSOR_STATES) + "')", name="ck_estacion_sensor_estado"
+        ),
     )
     op.create_table(
         "lectura",
@@ -90,7 +113,8 @@ def upgrade() -> None:
         sa.Column("corregida", sa.Boolean, nullable=False, server_default=sa.false()),
     )
     op.create_index(
-        "ix_lectura_estacion_variable_tiempo", "lectura",
+        "ix_lectura_estacion_variable_tiempo",
+        "lectura",
         ["estacion_id", "variable_id", sa.text("tiempo DESC")],
     )
     op.create_table(
@@ -102,7 +126,12 @@ def upgrade() -> None:
     )
     op.create_table(
         "mensaje_rechazado",
-        sa.Column("id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+        sa.Column(
+            "id",
+            sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+            primary_key=True,
+            autoincrement=True,
+        ),
         sa.Column("estacion_codigo", sa.String(64), nullable=True),
         sa.Column("estacion_id", sa.Integer, nullable=True),
         sa.Column("recibido_en", sa.DateTime(timezone=True), nullable=False),
@@ -113,7 +142,12 @@ def upgrade() -> None:
     op.create_index("ix_mensaje_rechazado_recibido", "mensaje_rechazado", ["recibido_en"])
     op.create_table(
         "alerta",
-        sa.Column("id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+        sa.Column(
+            "id",
+            sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+            primary_key=True,
+            autoincrement=True,
+        ),
         sa.Column("tipo", sa.String(64), nullable=False),
         sa.Column("estado", sa.String(16), nullable=False, server_default="Informative"),
         sa.Column("estacion_id", sa.Integer, nullable=True),
@@ -122,7 +156,9 @@ def upgrade() -> None:
         sa.Column("descripcion", sa.Text, nullable=False),
         sa.Column("evidencia", JSONType, nullable=True),
     )
-    op.create_index("ix_alerta_tipo_estacion_abierta", "alerta", ["tipo", "estacion_id", "cerrada_en"])
+    op.create_index(
+        "ix_alerta_tipo_estacion_abierta", "alerta", ["tipo", "estacion_id", "cerrada_en"]
+    )
 
     if op.get_bind().dialect.name == "postgresql":
         _timescaledb()
@@ -199,7 +235,14 @@ def downgrade() -> None:
             op.execute("DROP MATERIALIZED VIEW IF EXISTS lectura_dia")
             op.execute("DROP MATERIALIZED VIEW IF EXISTS lectura_hora")
     for table in (
-        "alerta", "mensaje_rechazado", "recepcion", "lectura", "estacion_sensor",
-        "estacion", "sensor_variable", "sensor_catalogo", "variable",
+        "alerta",
+        "mensaje_rechazado",
+        "recepcion",
+        "lectura",
+        "estacion_sensor",
+        "estacion",
+        "sensor_variable",
+        "sensor_catalogo",
+        "variable",
     ):
         op.drop_table(table)
