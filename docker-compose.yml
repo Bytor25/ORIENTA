@@ -1,0 +1,102 @@
+# Plataforma completa en contenedores (HU-3.7.2).
+# SIN PROBAR: quien lo escribió no tenía Docker. Guía de verificación: docs/arquitectura/contenedores.md
+#
+#   cp .env.example .env        # y complete los valores (al menos POSTGRES_PASSWORD)
+#   docker compose build
+#   docker compose up -d
+#   docker compose --profile broker-dev up -d mosquitto     # solo desarrollo: bróker sin autenticación
+#
+# Orden de arranque: db -> migrate (una vez) -> api e ingesta -> web.
+# Los puertos se publican solo en 127.0.0.1: para exponerlos hace falta un proxy con HTTPS (HU-3.7.4).
+
+name: idi-fr-05
+
+x-backend: &backend
+  image: idi-fr-05/backend:${IMAGE_TAG:-local}
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  env_file: .env
+  environment:
+    # La contraseña va en la URL: use solo letras y números (openssl rand -hex 24).
+    DATABASE_URL: postgresql://${POSTGRES_USER:-idi}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-idi_fr_05}
+    # El bróker del propio compose (perfil broker-dev). En producción, el bróker real con TLS (ADR-0007).
+    MQTT_HOST: ${MQTT_HOST:-mosquitto}
+    MQTT_PORT: ${MQTT_PORT:-1883}
+    MQTT_USE_TLS: ${MQTT_USE_TLS:-false}
+  restart: unless-stopped
+
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16 # fijar la versión exacta tras SPK-03
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-idi_fr_05}
+      POSTGRES_USER: ${POSTGRES_USER:-idi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-idi} -d ${POSTGRES_DB:-idi_fr_05}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: ${DB_MEM_LIMIT:-1g} # valor inicial: se mide en HU-3.7.5
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    mem_limit: 256m
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${API_BIND:-127.0.0.1}:8000:8000"
+    volumes:
+      - downloads:/srv/backend/var/downloads
+    mem_limit: ${API_MEM_LIMIT:-512m}
+
+  ingestion:
+    <<: *backend
+    command: ["python", "-m", "app.ingestion"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: ${INGESTION_MEM_LIMIT:-256m}
+
+  web:
+    image: idi-fr-05/frontend:${IMAGE_TAG:-local}
+    build:
+      context: ./frontend
+      args:
+        # Se incrusta al compilar: el navegador de cada persona llama a esta dirección.
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000/api/v1}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:3000:3000"
+    mem_limit: ${WEB_MEM_LIMIT:-512m}
+    restart: unless-stopped
+
+  # SOLO DESARROLLO: sin autenticación ni TLS. No usar en un servidor (el bróker real: SPK-02).
+  mosquitto:
+    profiles: ["broker-dev"]
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./infra/dev/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "127.0.0.1:1883:1883"
+    mem_limit: 64m
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  downloads:

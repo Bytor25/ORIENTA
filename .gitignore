@@ -27,3 +27,6 @@ backend/var/
 coverage.xml
 resultados-*.xml
 ci_migraciones.db
+
+# Variables del docker-compose (secretos)
+/.env

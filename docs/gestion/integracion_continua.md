@@ -13,6 +13,7 @@
 | | Pruebas con cobertura mínima de 85 % | Cambios sin pruebas. La norma pide 70 %; hoy es 94 % y se exige 85 % para que no se degrade sin que se note |
 | | Auditoría de dependencias (informativa) | Vulnerabilidades conocidas; avisa, no bloquea |
 | **Simulador** | Pruebas | Romper el contrato MQTT con el que se prueba todo |
+| **Contenedores** | Construye las imágenes, levanta PostgreSQL + TimescaleDB, corre las migraciones y arranca API y web | Dockerfile roto o migración que falla con TimescaleDB. **Informativo** (no bloquea) hasta que pase una vez: ver `docs/arquitectura/contenedores.md` |
 | **Frontend** | ESLint (Next.js, `react-hooks`, accesibilidad) | Errores de React y de accesibilidad (`RNF-02`) |
 | | Prettier | Formato inconsistente |
 | | Verificación de tipos (TypeScript) | Errores de tipos |
