@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import sqlalchemy as sa
@@ -14,13 +14,13 @@ from app.ingestion.models import StationState
 
 
 def _utc(moment: datetime) -> datetime:
-    return moment.astimezone(timezone.utc) if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _aware(moment: datetime | None) -> datetime | None:
     if moment is None:
         return None
-    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -58,38 +58,56 @@ class SqlAlertRepository:
 
     def _seen(self, admin_id: uuid.UUID):
         return sa.exists().where(
-            t.alerta_vista.c.alerta_id == t.alerta.c.id, t.alerta_vista.c.administrador_id == admin_id
+            t.alerta_vista.c.alerta_id == t.alerta.c.id,
+            t.alerta_vista.c.administrador_id == admin_id,
         )
 
     def _base(self, admin_id: uuid.UUID):
         a, e, ad = t.alerta, t.estacion, t.administrador
-        return (
-            sa.select(
-                a.c.id, a.c.tipo, a.c.estado, a.c.estacion_id,
-                e.c.codigo.label("estacion_codigo"), e.c.nombre.label("estacion_nombre"),
-                e.c.estado.label("estacion_estado"),
-                t.sensor_catalogo.c.clave.label("sensor"), t.variable.c.clave.label("variable"),
-                a.c.administrador_id, ad.c.nombre.label("admin_nombre"), ad.c.estado.label("admin_estado"),
-                a.c.abierta_en, a.c.cerrada_en, a.c.descripcion, a.c.evidencia,
-                self._seen(admin_id).label("vista"),
-            )
-            .select_from(
-                a.outerjoin(e, e.c.id == a.c.estacion_id)
-                .outerjoin(ad, ad.c.id == a.c.administrador_id)
-                .outerjoin(t.sensor_catalogo, t.sensor_catalogo.c.id == a.c.sensor_id)
-                .outerjoin(t.variable, t.variable.c.id == a.c.variable_id)
-            )
+        return sa.select(
+            a.c.id,
+            a.c.tipo,
+            a.c.estado,
+            a.c.estacion_id,
+            e.c.codigo.label("estacion_codigo"),
+            e.c.nombre.label("estacion_nombre"),
+            e.c.estado.label("estacion_estado"),
+            t.sensor_catalogo.c.clave.label("sensor"),
+            t.variable.c.clave.label("variable"),
+            a.c.administrador_id,
+            ad.c.nombre.label("admin_nombre"),
+            ad.c.estado.label("admin_estado"),
+            a.c.abierta_en,
+            a.c.cerrada_en,
+            a.c.descripcion,
+            a.c.evidencia,
+            self._seen(admin_id).label("vista"),
+        ).select_from(
+            a.outerjoin(e, e.c.id == a.c.estacion_id)
+            .outerjoin(ad, ad.c.id == a.c.administrador_id)
+            .outerjoin(t.sensor_catalogo, t.sensor_catalogo.c.id == a.c.sensor_id)
+            .outerjoin(t.variable, t.variable.c.id == a.c.variable_id)
         )
 
     @staticmethod
     def _record(r, with_evidence: bool = False) -> AlertRecord:
         return AlertRecord(
-            id=r.id, type=r.tipo, state=r.estado, station_id=r.estacion_id, station_code=r.estacion_codigo,
-            station_name=r.estacion_nombre, station_deleted=r.estacion_estado == StationState.DELETED.value,
-            sensor=r.sensor, variable=r.variable, administrator_id=r.administrador_id,
+            id=r.id,
+            type=r.tipo,
+            state=r.estado,
+            station_id=r.estacion_id,
+            station_code=r.estacion_codigo,
+            station_name=r.estacion_nombre,
+            station_deleted=r.estacion_estado == StationState.DELETED.value,
+            sensor=r.sensor,
+            variable=r.variable,
+            administrator_id=r.administrador_id,
             administrator_name=None if r.admin_estado in (None, "Deleted") else r.admin_nombre,
-            opened_at=_aware(r.abierta_en), closed_at=_aware(r.cerrada_en), description=r.descripcion,
-            seen=bool(r.vista), evidence=r.evidencia if with_evidence else None,
+            opened_at=_aware(r.abierta_en),
+            closed_at=_aware(r.cerrada_en),
+            description=r.descripcion,
+            seen=bool(r.vista),
+            evidence=r.evidencia if with_evidence else None,
         )
 
     def _conditions(self, admin_id: uuid.UUID, f: AlertFilters) -> list:
@@ -108,13 +126,17 @@ class SqlAlertRepository:
             conditions.append(t.alerta.c.abierta_en <= _utc(f.date_to))
         return conditions
 
-    def list_alerts(self, admin_id: uuid.UUID, f: AlertFilters, limit: int, offset: int) -> tuple[list[AlertRecord], int]:
+    def list_alerts(
+        self, admin_id: uuid.UUID, f: AlertFilters, limit: int, offset: int
+    ) -> tuple[list[AlertRecord], int]:
         conditions = self._conditions(admin_id, f)
         with self._engine.connect() as conn:
             rows = conn.execute(
-                self._base(admin_id).where(*conditions)
+                self._base(admin_id)
+                .where(*conditions)
                 .order_by(t.alerta.c.abierta_en.desc(), t.alerta.c.id.desc())
-                .limit(limit).offset(offset)
+                .limit(limit)
+                .offset(offset)
             ).all()
             total = conn.execute(
                 sa.select(sa.func.count()).select_from(t.alerta).where(*conditions)
@@ -148,6 +170,7 @@ class SqlAlertRepository:
         with self._engine.begin() as conn:
             conn.execute(
                 sa.delete(t.alerta_vista).where(
-                    t.alerta_vista.c.alerta_id == alert_id, t.alerta_vista.c.administrador_id == admin_id
+                    t.alerta_vista.c.alerta_id == alert_id,
+                    t.alerta_vista.c.administrador_id == admin_id,
                 )
             )

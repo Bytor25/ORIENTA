@@ -5,7 +5,7 @@ continuos) no se ejecuta aquí: hay que probarlo con ``SPK-03``.
 """
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -20,8 +20,6 @@ from app.ingestion.models import (
     AlertKind,
     Outcome,
     Reason,
-    ReadingRow,
-    SensorState,
     StationState,
 )
 from app.ingestion.monitor import ConnectionMonitor
@@ -29,7 +27,7 @@ from app.ingestion.mqtt_client import IncomingMessage
 from app.ingestion.pipeline import IngestionPipeline
 from app.ingestion.topics import readings_topic
 
-NOW = datetime(2026, 11, 18, 14, 30, 5, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 18, 14, 30, 5, tzinfo=UTC)
 BACKEND = Path(__file__).resolve().parents[1]
 
 
@@ -86,8 +84,15 @@ def test_seed_loads_the_initial_catalog_and_is_idempotent(engine):
     with engine.begin() as conn:
         seed_catalog(conn)  # segunda vez: no duplica
     with engine.connect() as conn:
-        assert conn.execute(sa.select(sa.func.count()).select_from(t.variable)).scalar_one() == len(VARIABLES) == 11
-        assert conn.execute(sa.select(sa.func.count()).select_from(t.sensor_catalogo)).scalar_one() == 3
+        assert (
+            conn.execute(sa.select(sa.func.count()).select_from(t.variable)).scalar_one()
+            == len(VARIABLES)
+            == 11
+        )
+        assert (
+            conn.execute(sa.select(sa.func.count()).select_from(t.sensor_catalogo)).scalar_one()
+            == 3
+        )
         links = conn.execute(sa.select(sa.func.count()).select_from(t.sensor_variable)).scalar_one()
     assert links == sum(len(s[3]) for s in SENSORS) == 16
 
@@ -159,11 +164,15 @@ def test_the_station_state_and_times_are_updated(store, engine):
     assert station.last_message_at == NOW
     with engine.connect() as conn:
         first = conn.execute(sa.select(t.estacion.c.primer_mensaje_en)).scalar_one()
-        states = dict(conn.execute(
-            sa.select(t.sensor_catalogo.c.clave, t.estacion_sensor.c.estado).select_from(
-                t.estacion_sensor.join(t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id)
-            )
-        ).all())
+        states = dict(
+            conn.execute(
+                sa.select(t.sensor_catalogo.c.clave, t.estacion_sensor.c.estado).select_from(
+                    t.estacion_sensor.join(
+                        t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id
+                    )
+                )
+            ).all()
+        )
     assert first is not None
     assert set(states.values()) == {"Ok"}
 
@@ -178,24 +187,30 @@ def test_the_first_message_time_is_not_overwritten(store, engine):
         first, last = conn.execute(
             sa.select(t.estacion.c.primer_mensaje_en, t.estacion.c.ultimo_mensaje_en)
         ).one()
-    assert first.replace(tzinfo=timezone.utc) == NOW
-    assert last.replace(tzinfo=timezone.utc) == later
+    assert first.replace(tzinfo=UTC) == NOW
+    assert last.replace(tzinfo=UTC) == later
 
 
 def test_a_sensor_failure_is_stored_in_the_sensor_state(store, engine):
     add_station(engine)
-    data = body(sensors={
-        "winsen": {"temperature": 24.1, "humidity": 61.2, "pm25": 9},
-        "honeywell": {"error_code": 2, "pm10": None, "pm25": None, "pm1": None},
-        "am2305b": {"temperature": 24.3, "humidity": 60.8},
-    })
+    data = body(
+        sensors={
+            "winsen": {"temperature": 24.1, "humidity": 61.2, "pm25": 9},
+            "honeywell": {"error_code": 2, "pm10": None, "pm25": None, "pm1": None},
+            "am2305b": {"temperature": 24.3, "humidity": 60.8},
+        }
+    )
     result = IngestionPipeline(store, store, store).handle(incoming(data))
     assert result.station_state is StationState.ERROR
     assert store.get_station("est-001").state is StationState.ERROR
     with engine.connect() as conn:
         honeywell = conn.execute(
             sa.select(t.estacion_sensor.c.estado, t.estacion_sensor.c.ultimo_dato_en)
-            .select_from(t.estacion_sensor.join(t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id))
+            .select_from(
+                t.estacion_sensor.join(
+                    t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id
+                )
+            )
             .where(t.sensor_catalogo.c.clave == "honeywell")
         ).one()
     assert honeywell.estado == "Offline"
@@ -208,7 +223,7 @@ def test_a_corrected_timestamp_is_stored_with_the_flag(store, engine):
     with engine.connect() as conn:
         rows = conn.execute(sa.select(t.lectura.c.tiempo, t.lectura.c.corregida)).all()
     assert rows and all(r.corregida for r in rows)
-    assert {r.tiempo.replace(tzinfo=timezone.utc) for r in rows} == {NOW}
+    assert {r.tiempo.replace(tzinfo=UTC) for r in rows} == {NOW}
 
 
 # -- rechazos y alertas ----------------------------------------------------------------------------
@@ -236,10 +251,15 @@ def test_rejections_and_one_alert_per_episode_are_stored(store, engine):
 
 
 def test_a_station_that_is_not_registered_is_recorded_without_an_alert(store, engine):
-    result = IngestionPipeline(store, store, store).handle(incoming(body("est-404"), station="est-404"))
+    result = IngestionPipeline(store, store, store).handle(
+        incoming(body("est-404"), station="est-404")
+    )
     assert result.reason is Reason.STATION_NOT_REGISTERED
     with engine.connect() as conn:
-        assert conn.execute(sa.select(sa.func.count()).select_from(t.mensaje_rechazado)).scalar_one() == 1
+        assert (
+            conn.execute(sa.select(sa.func.count()).select_from(t.mensaje_rechazado)).scalar_one()
+            == 1
+        )
         assert conn.execute(sa.select(sa.func.count()).select_from(t.alerta)).scalar_one() == 0
 
 
@@ -340,12 +360,18 @@ def test_migrations_create_the_same_tables_as_the_model_and_load_the_catalog():
         columns = {c["name"]: c for c in inspector.get_columns(name)}
         assert set(columns) == {c.name for c in table.columns}, name
         for column in table.columns:
-            assert columns[column.name]["nullable"] == column.nullable or column.primary_key, (name, column.name)
+            assert columns[column.name]["nullable"] == column.nullable or column.primary_key, (
+                name,
+                column.name,
+            )
         pk = inspector.get_pk_constraint(name)["constrained_columns"]
         assert set(pk) == {c.name for c in table.primary_key.columns}, name
     with engine.connect() as conn:
         assert conn.execute(sa.select(sa.func.count()).select_from(t.variable)).scalar_one() == 11
-        assert conn.execute(sa.select(sa.func.count()).select_from(t.sensor_variable)).scalar_one() == 16
+        assert (
+            conn.execute(sa.select(sa.func.count()).select_from(t.sensor_variable)).scalar_one()
+            == 16
+        )
 
 
 def test_migrations_can_be_reverted():

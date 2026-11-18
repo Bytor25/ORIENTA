@@ -5,8 +5,7 @@
 body {
   color: #10231f;
   background:
-    radial-gradient(circle at 85% 0%, rgba(185, 231, 104, 0.18), transparent 28rem),
-    #f3f7f5;
+    radial-gradient(circle at 85% 0%, rgba(185, 231, 104, 0.18), transparent 28rem), #f3f7f5;
 }
 
 ::selection {

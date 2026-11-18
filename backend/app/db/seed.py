@@ -34,7 +34,19 @@ SENSORS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
         "winsen",
         "Winsen",
         "Winsen ZPHS01B (módulo multisensor)",
-        ("temperature", "humidity", "co2", "co", "o3", "ch2o", "no2", "tvoc", "pm10", "pm25", "pm1"),
+        (
+            "temperature",
+            "humidity",
+            "co2",
+            "co",
+            "o3",
+            "ch2o",
+            "no2",
+            "tvoc",
+            "pm10",
+            "pm25",
+            "pm1",
+        ),
     ),
     ("honeywell", "Honeywell", "Honeywell HPM Series HPMA115S0-XXX", ("pm10", "pm25", "pm1")),
     ("am2305b", "AM2305B", "AM2305B", ("temperature", "humidity")),
@@ -47,12 +59,17 @@ def seed_catalog(connection: sa.Connection) -> None:
     for clave, nombre, simbolo, unidad in VARIABLES:
         if clave not in existing:
             connection.execute(
-                sa.insert(t.variable).values(clave=clave, nombre=nombre, simbolo=simbolo, unidad=unidad)
+                sa.insert(t.variable).values(
+                    clave=clave, nombre=nombre, simbolo=simbolo, unidad=unidad
+                )
             )
     variable_ids = {
-        row.clave: row.id for row in connection.execute(sa.select(t.variable.c.id, t.variable.c.clave))
+        row.clave: row.id
+        for row in connection.execute(sa.select(t.variable.c.id, t.variable.c.clave))
     }
-    existing_sensors = {row.clave for row in connection.execute(sa.select(t.sensor_catalogo.c.clave))}
+    existing_sensors = {
+        row.clave for row in connection.execute(sa.select(t.sensor_catalogo.c.clave))
+    }
     for clave, corto, modelo, variables in SENSORS:
         if clave in existing_sensors:
             continue
@@ -61,5 +78,7 @@ def seed_catalog(connection: sa.Connection) -> None:
         ).inserted_primary_key[0]
         for v in variables:
             connection.execute(
-                sa.insert(t.sensor_variable).values(sensor_id=sensor_id, variable_id=variable_ids[v])
+                sa.insert(t.sensor_variable).values(
+                    sensor_id=sensor_id, variable_id=variable_ids[v]
+                )
             )

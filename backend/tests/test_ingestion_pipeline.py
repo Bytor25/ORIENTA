@@ -1,7 +1,7 @@
 """HU-2.2.1 a HU-2.2.4: recepción, validación y almacenamiento de lecturas."""
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -19,11 +19,20 @@ from app.ingestion.mqtt_client import IncomingMessage
 from app.ingestion.pipeline import IngestionPipeline
 from app.ingestion.topics import readings_topic
 
-NOW = datetime(2026, 11, 18, 14, 30, 5, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 18, 14, 30, 5, tzinfo=UTC)
 
 WINSEN = {
-    "temperature": 24.1, "humidity": 61.2, "co2": 612, "co": 0.4, "o3": 0.02,
-    "ch2o": 0.01, "no2": 0.03, "tvoc": 0.12, "pm10": 14, "pm25": 9, "pm1": 6,
+    "temperature": 24.1,
+    "humidity": 61.2,
+    "co2": 612,
+    "co": 0.4,
+    "o3": 0.02,
+    "ch2o": 0.01,
+    "no2": 0.03,
+    "tvoc": 0.12,
+    "pm10": 14,
+    "pm25": 9,
+    "pm1": 6,
 }
 
 
@@ -44,7 +53,9 @@ def message_for(station="est-001", ts="2026-11-18T14:30:00Z", sensors=None, **ex
     return body
 
 
-def incoming(body=None, topic_station="est-001", received_at=NOW, raw: bytes | None = None, topic=None):
+def incoming(
+    body=None, topic_station="est-001", received_at=NOW, raw: bytes | None = None, topic=None
+):
     payload = raw if raw is not None else json.dumps(body).encode("utf-8")
     return IncomingMessage(
         topic=topic or readings_topic(topic_station),
@@ -76,7 +87,7 @@ def test_a_valid_message_stores_each_value_with_station_sensor_variable_and_time
     assert ("winsen", "pm25") in keys and ("honeywell", "pm25") in keys
     assert ("am2305b", "temperature") in keys
     instants = {r.instant for r in store.readings.values()}
-    assert instants == {datetime(2026, 11, 18, 14, 30, 0, tzinfo=timezone.utc)}
+    assert instants == {datetime(2026, 11, 18, 14, 30, 0, tzinfo=UTC)}
     assert all(r.station_id == 1 and not r.corrected for r in store.readings.values())
 
 
@@ -155,7 +166,9 @@ def test_an_unregistered_station_is_rejected_and_recorded_without_an_alert(pipel
 @pytest.mark.parametrize(
     "state", [StationState.INACTIVE, StationState.HIDDEN, StationState.DELETED]
 )
-def test_a_station_that_is_not_listened_to_stores_nothing_and_raises_no_alerts(pipeline, store, state):
+def test_a_station_that_is_not_listened_to_stores_nothing_and_raises_no_alerts(
+    pipeline, store, state
+):
     """RN-38."""
     store.update_station(1, state=state)
     result = pipeline.handle(incoming(message_for()))
@@ -243,7 +256,7 @@ def test_a_legible_other_format_is_converted_and_the_reading_is_marked(pipeline,
     assert result.corrected
     assert all(r.corrected for r in store.readings.values())
     assert {r.instant for r in store.readings.values()} == {
-        datetime(2026, 11, 18, 14, 30, 0, tzinfo=timezone.utc)
+        datetime(2026, 11, 18, 14, 30, 0, tzinfo=UTC)
     }
 
 
@@ -328,7 +341,9 @@ def test_a_sentinel_value_is_a_sensor_failure_and_is_not_graphed():
     body["sensors"]["honeywell"]["pm25"] = -1
     result = pipeline.handle(incoming(body))
     assert result.failed_sensors == ("honeywell",)
-    assert not any(r.sensor == "honeywell" and r.variable == "pm25" for r in store.readings.values())
+    assert not any(
+        r.sensor == "honeywell" and r.variable == "pm25" for r in store.readings.values()
+    )
 
 
 def test_minus_one_is_a_normal_value_when_it_is_not_a_sentinel(pipeline, store):

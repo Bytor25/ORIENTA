@@ -2,7 +2,7 @@
 de validación del backend. Sin bróker ni base de datos (almacén en memoria)."""
 
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -23,13 +23,12 @@ from app.ingestion.monitor import ConnectionMonitor  # noqa: E402
 from app.ingestion.mqtt_client import IncomingMessage  # noqa: E402
 from app.ingestion.pipeline import IngestionPipeline  # noqa: E402
 from app.ingestion.topics import station_from_readings_topic  # noqa: E402
-
 from idi_simulator.catalog import VARIABLES  # noqa: E402
 from idi_simulator.faults import parse_fault  # noqa: E402
 from idi_simulator.payloads import SimStation, default_station_codes  # noqa: E402
 from idi_simulator.runner import Simulator  # noqa: E402
 
-START = datetime(2026, 11, 18, 14, 0, 0, tzinfo=timezone.utc)
+START = datetime(2026, 11, 18, 14, 0, 0, tzinfo=UTC)
 
 
 class Clock:
@@ -73,8 +72,13 @@ def run(faults=(), stations=3, ticks=4, interval=30.0, limits=None, overrides=No
         for variable, value in (overrides or {}).items():
             station.set_override(variable, value)
     sim = Simulator(
-        sim_stations, publisher, faults=[parse_fault(f) for f in faults],
-        interval=interval, now_fn=clock.now_fn, sleep_fn=clock.sleep, seed=1,
+        sim_stations,
+        publisher,
+        faults=[parse_fault(f) for f in faults],
+        interval=interval,
+        now_fn=clock.now_fn,
+        sleep_fn=clock.sleep,
+        seed=1,
     )
     sim.run(ticks=ticks)
     return store, publisher, clock
@@ -109,7 +113,9 @@ def test_a_threshold_override_arrives_as_stored_readings():
 
 @pytest.mark.parametrize("variant", ["no_timezone", "offset"])
 def test_legible_alternative_timestamps_are_converted_and_flagged(variant):
-    store, publisher, _ = run(stations=1, ticks=1, faults=[f"est-001:bad_timestamp:variant={variant}"])
+    store, publisher, _ = run(
+        stations=1, ticks=1, faults=[f"est-001:bad_timestamp:variant={variant}"]
+    )
     [result] = results_for(publisher, "est-001")
     assert result.outcome is Outcome.ACCEPTED and result.corrected
     assert all(r.corrected for r in store.readings.values())
@@ -119,14 +125,20 @@ def test_legible_alternative_timestamps_are_converted_and_flagged(variant):
 
 @pytest.mark.parametrize("variant", ["unreadable", "future", "past"])
 def test_unreadable_future_and_old_timestamps_use_the_arrival_time(variant):
-    store, publisher, _ = run(stations=1, ticks=1, faults=[f"est-001:bad_timestamp:variant={variant}"])
+    store, publisher, _ = run(
+        stations=1, ticks=1, faults=[f"est-001:bad_timestamp:variant={variant}"]
+    )
     assert {r.instant for r in store.readings.values()} == {START}
     assert all(r.corrected for r in store.readings.values())
     assert len(store.open_alerts(AlertKind.INVALID_TIMESTAMP)) == 1
 
 
 def test_a_whole_bad_timestamp_episode_raises_one_alert_and_closes_afterwards():
-    store, _, _ = run(stations=1, ticks=6, faults=["est-001:bad_timestamp:variant=unreadable:start=30:duration=90"])
+    store, _, _ = run(
+        stations=1,
+        ticks=6,
+        faults=["est-001:bad_timestamp:variant=unreadable:start=30:duration=90"],
+    )
     kinds = [a for a in store.alerts if a.kind is AlertKind.INVALID_TIMESTAMP]
     assert len(kinds) == 1  # ticks 30, 60 y 90: un solo episodio
     assert kinds[0].closed  # los ticks 120 y 150 traen marcas válidas
@@ -134,7 +146,9 @@ def test_a_whole_bad_timestamp_episode_raises_one_alert_and_closes_afterwards():
 
 @pytest.mark.parametrize("variant", ["truncated", "not_json"])
 def test_malformed_messages_are_rejected_without_affecting_other_stations(variant):
-    store, publisher, _ = run(stations=2, ticks=2, faults=[f"est-001:invalid_message:variant={variant}"])
+    store, publisher, _ = run(
+        stations=2, ticks=2, faults=[f"est-001:invalid_message:variant={variant}"]
+    )
     assert all(r.reason is Reason.INVALID_JSON for r in results_for(publisher, "est-001"))
     assert all(r.outcome is Outcome.ACCEPTED for r in results_for(publisher, "est-002"))
     assert {r.station_id for r in store.readings.values()} == {2}
@@ -143,13 +157,19 @@ def test_malformed_messages_are_rejected_without_affecting_other_stations(varian
 
 
 def test_a_message_without_timestamp_fails_the_structure():
-    _, publisher, _ = run(stations=1, ticks=1, faults=["est-001:invalid_message:variant=missing_field"])
+    _, publisher, _ = run(
+        stations=1, ticks=1, faults=["est-001:invalid_message:variant=missing_field"]
+    )
     assert results_for(publisher, "est-001")[0].reason is Reason.SCHEMA_INVALID
 
 
-@pytest.mark.parametrize("variant,dropped", [("unassigned_sensor", ("fantasma",)), ("unknown_variable", None)])
+@pytest.mark.parametrize(
+    "variant,dropped", [("unassigned_sensor", ("fantasma",)), ("unknown_variable", None)]
+)
 def test_unassigned_sensors_and_variables_are_dropped_and_the_rest_is_stored(variant, dropped):
-    store, publisher, _ = run(stations=1, ticks=1, faults=[f"est-001:invalid_message:variant={variant}"])
+    store, publisher, _ = run(
+        stations=1, ticks=1, faults=[f"est-001:invalid_message:variant={variant}"]
+    )
     [result] = results_for(publisher, "est-001")
     assert result.outcome is Outcome.ACCEPTED and result.dropped
     if dropped:
@@ -186,7 +206,9 @@ def test_a_station_that_stops_leaves_a_gap_and_recovers():
     """Escenario 4 de la Feature (parte 1): se ve el hueco "sin datos" y la estación se recupera."""
     # 30 s por ronda: calla entre t=60 y t=840 (el fallo vale mientras t < 870) y vuelve a t=870.
     store, publisher, clock = run(
-        stations=1, ticks=32, interval=30.0,
+        stations=1,
+        ticks=32,
+        interval=30.0,
         faults=["est-001:offline:start=60:duration=810"],
     )
     arrivals = store.arrivals(1)

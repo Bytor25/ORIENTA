@@ -14,8 +14,9 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Protocol
+from typing import Protocol
 
 import httpx
 
@@ -92,7 +93,9 @@ class NominatimGeocoder:
         places: list[Place] = []
         for item in data if isinstance(data, list) else []:
             try:
-                places.append(Place(float(item["lat"]), float(item["lon"]), str(item["display_name"])))
+                places.append(
+                    Place(float(item["lat"]), float(item["lon"]), str(item["display_name"]))
+                )
             except (KeyError, TypeError, ValueError):
                 continue
         return places

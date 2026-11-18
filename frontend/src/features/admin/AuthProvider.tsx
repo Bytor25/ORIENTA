@@ -41,10 +41,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Contador de alertas sin ver de la barra lateral: se refresca cada minuto.
   useEffect(() => {
-    if (!admin) {
-      setUnseen(0);
-      return;
-    }
+    if (!admin) return;
     refreshUnseen();
     const timer = setInterval(refreshUnseen, 60_000);
     return () => clearInterval(timer);
@@ -64,7 +61,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   return (
-    <AuthContext.Provider value={{ admin, loading, unseen, login, logout, setAdmin, refreshUnseen }}>
+    <AuthContext.Provider
+      value={{ admin, loading, unseen: admin ? unseen : 0, login, logout, setAdmin, refreshUnseen }}
+    >
       {children}
     </AuthContext.Provider>
   );

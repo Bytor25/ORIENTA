@@ -21,8 +21,9 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import datetime, timezone
-from typing import Callable, Protocol
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Protocol
 
 from app.auth.service import AdminPrincipal
 from app.catalog.models import (
@@ -56,7 +57,9 @@ def slugify(text: str) -> str:
 
 
 class AlertEvents(Protocol):
-    def record_event(self, kind: AlertKind, station_id: int | None, admin_id, description: str) -> None: ...
+    def record_event(
+        self, kind: AlertKind, station_id: int | None, admin_id, description: str
+    ) -> None: ...
 
 
 class CatalogService:
@@ -80,14 +83,19 @@ class CatalogService:
 
     # -- validación ------------------------------------------------------------------------
 
-    def _check_variables(self, report: ValidationReport, variables: list[NewVariable], required: bool) -> None:
+    def _check_variables(
+        self, report: ValidationReport, variables: list[NewVariable], required: bool
+    ) -> None:
         if required and not variables:
             report.add("variables", "El sensor debe medir al menos una variable")
         seen: set[str] = set()
         for index, v in enumerate(variables):
             field = f"variables[{index}]"
             if not VARIABLE_KEY.match(v.key or ""):
-                report.add(field, "La clave de la variable usa minúsculas, números y guion bajo (empieza por letra)")
+                report.add(
+                    field,
+                    "La clave de la variable usa minúsculas, números y guion bajo (empieza por letra)",
+                )
                 continue
             if v.key in seen:
                 report.add(field, f"La variable {v.key} está repetida")
@@ -111,8 +119,12 @@ class CatalogService:
     @staticmethod
     def _clean(v: NewVariable) -> NewVariable:
         return NewVariable(
-            key=v.key, unit=v.unit.strip(), name=(v.name or "").strip() or None,
-            symbol=(v.symbol or "").strip() or None, minimum=v.minimum, maximum=v.maximum,
+            key=v.key,
+            unit=v.unit.strip(),
+            name=(v.name or "").strip() or None,
+            symbol=(v.symbol or "").strip() or None,
+            minimum=v.minimum,
+            maximum=v.maximum,
         )
 
     # -- registrar ----------------------------------------------------------------------------
@@ -131,14 +143,21 @@ class CatalogService:
             report.add("model", "El modelo es obligatorio")
         key = data.key or slugify(short_name)
         if short_name and not SENSOR_KEY.match(key):
-            report.add("key", "La clave usa minúsculas, números y guion bajo (2 a 32 caracteres, empieza por letra)")
+            report.add(
+                "key",
+                "La clave usa minúsculas, números y guion bajo (2 a 32 caracteres, empieza por letra)",
+            )
         elif short_name and self._repo.key_taken(key):
             report.add("short_name" if not data.key else "key", "Ya existe un sensor con esa clave")
         self._check_variables(report, data.variables, required=True)
         self._raise(report)
         self._repo.create_sensor(
-            key, short_name, (data.manufacturer or "").strip() or None, model,
-            (data.datasheet_url or "").strip() or None, [self._clean(v) for v in data.variables],
+            key,
+            short_name,
+            (data.manufacturer or "").strip() or None,
+            model,
+            (data.datasheet_url or "").strip() or None,
+            [self._clean(v) for v in data.variables],
         )
         return self.get_sensor(key)
 
@@ -180,7 +199,9 @@ class CatalogService:
         self._raise(report)
         if not values and not changes.variables and not changes.remove_variables:
             raise InvalidValidationError("No hay cambios que guardar")
-        self._repo.update_sensor(key, values, [self._clean(v) for v in changes.variables], changes.remove_variables)
+        self._repo.update_sensor(
+            key, values, [self._clean(v) for v in changes.variables], changes.remove_variables
+        )
         return self.get_sensor(key)
 
     # -- eliminar ------------------------------------------------------------------------------------
@@ -206,7 +227,7 @@ class SensorAssignmentService:
         catalog: SqlCatalogRepository,
         stations: SqlStationRepository,
         events: AlertEvents,
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._catalog = catalog
         self._stations = stations
@@ -228,7 +249,10 @@ class SensorAssignmentService:
         station = self._station(station_id)
         keys = list(dict.fromkeys(keys or []))
         if not keys:
-            raise InvalidValidationError("Seleccione al menos un sensor", {"fields": {"sensors": "Seleccione al menos un sensor"}})
+            raise InvalidValidationError(
+                "Seleccione al menos un sensor",
+                {"fields": {"sensors": "Seleccione al menos un sensor"}},
+            )
         available = {s.key: s for s in self._catalog.list_sensors(only_active=True)}
         unknown = [k for k in keys if k not in available]
         if unknown:
@@ -242,7 +266,9 @@ class SensorAssignmentService:
             raise ResourceConflictError("La estación ya tiene esos sensores")
         self._catalog.assign_sensors(station_id, new, self._now())
         self._events.record_event(
-            AlertKind.STATION_SENSORS, station_id, admin.id,
+            AlertKind.STATION_SENSORS,
+            station_id,
+            admin.id,
             f"Se agregaron sensores a la estación {station.code}: {', '.join(new)}",
         )
         return self.list_for_station(station_id)
@@ -259,7 +285,9 @@ class SensorAssignmentService:
             )
         self._catalog.retire_sensor(station_id, key, self._now())  # las lecturas se conservan
         self._events.record_event(
-            AlertKind.STATION_SENSORS, station_id, admin.id,
+            AlertKind.STATION_SENSORS,
+            station_id,
+            admin.id,
             f"Se retiró el sensor {key} de la estación {station.code}",
         )
         return self.list_for_station(station_id)

@@ -2,7 +2,6 @@
 
 import uuid
 from datetime import date, datetime
-from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import FileResponse
@@ -49,10 +48,18 @@ class DownloadConfigOut(BaseModel):
 def to_out(job: DownloadRecord) -> DownloadOut:
     generated = job.state == GENERATED
     return DownloadOut(
-        id=job.id, state=job.state, progress=job.progress, format=job.format, can_cancel=job.state in ACTIVE_STATES,
+        id=job.id,
+        state=job.state,
+        progress=job.progress,
+        format=job.format,
+        can_cancel=job.state in ACTIVE_STATES,
         size_bytes=job.size_bytes if generated and job.path else None,
-        filename=f"datos_idi-fr-05_{job.filters.date_from}_{job.filters.date_to}.{job.format}" if generated and job.path else None,
-        expires_at=job.expires_at, expired=generated and not job.path, error=job.error,
+        filename=f"datos_idi-fr-05_{job.filters.date_from}_{job.filters.date_to}.{job.format}"
+        if generated and job.path
+        else None,
+        expires_at=job.expires_at,
+        expired=generated and not job.path,
+        error=job.error,
     )
 
 
@@ -67,7 +74,8 @@ def config(settings: SettingsDep) -> DownloadConfigOut:
     return DownloadConfigOut(
         captcha_provider="turnstile" if turnstile else None,
         captcha_site_key=settings.turnstile_site_key if turnstile else None,
-        max_range_days=settings.downloads_max_range_days, max_rows=settings.downloads_max_rows,
+        max_range_days=settings.downloads_max_range_days,
+        max_rows=settings.downloads_max_rows,
         retention_hours=settings.downloads_retention_hours,
     )
 
@@ -76,8 +84,14 @@ def config(settings: SettingsDep) -> DownloadConfigOut:
 def create(body: DownloadIn, request: Request, service: DownloadServiceDep) -> DownloadOut:
     """Valida los filtros, el captcha y los límites; si todo está bien, inicia la generación."""
     job = service.create(
-        client_ip(request), body.format, body.date_from, body.date_to, body.stations, body.sensors,
-        body.variables, body.captcha_token,
+        client_ip(request),
+        body.format,
+        body.date_from,
+        body.date_to,
+        body.stations,
+        body.sensors,
+        body.variables,
+        body.captcha_token,
     )
     return to_out(job)
 

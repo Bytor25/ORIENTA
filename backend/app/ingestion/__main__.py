@@ -33,7 +33,9 @@ def build_store():
 
         LOGGER.info("Usando la base de datos configurada")
         return SqlStore(create_engine_from_url(url))
-    LOGGER.warning("DATABASE_URL vacío: ingesta EN MEMORIA con est-001 a est-005; no se guarda nada")
+    LOGGER.warning(
+        "DATABASE_URL vacío: ingesta EN MEMORIA con est-001 a est-005; no se guarda nada"
+    )
     return MemoryStore.demo(5)
 
 
@@ -46,7 +48,9 @@ def main() -> int:
 
     store = build_store()
     pipeline = IngestionPipeline(
-        store, store, store,
+        store,
+        store,
+        store,
         tolerance=timedelta(seconds=settings.ingest_timestamp_tolerance_seconds),
         max_bytes=settings.ingest_max_message_bytes,
     )
@@ -69,12 +73,16 @@ def main() -> int:
         from app.system_config.repository import SqlConfigRepository
         from app.system_config.service import ConfigService
 
-        config = ConfigService(SqlConfigRepository(store._engine), SqlStationRepository(store._engine))
+        config = ConfigService(
+            SqlConfigRepository(store._engine), SqlStationRepository(store._engine)
+        )
         max_silence = config.max_silence  # se vuelve a leer en cada revisión
     monitor = ConnectionMonitor(store, store, store, max_silence=max_silence)
     stop = threading.Event()
     holder: dict = {}
-    link = BrokerLinkMonitor(store, lambda: holder["subscriber"].status() if holder else {"connected": True})
+    link = BrokerLinkMonitor(
+        store, lambda: holder["subscriber"].status() if holder else {"connected": True}
+    )
 
     def watch() -> None:
         interval = settings.ingest_monitor_interval_seconds

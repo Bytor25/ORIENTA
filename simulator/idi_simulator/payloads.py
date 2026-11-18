@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import random
 import zlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from .catalog import DEFAULT_SENSORS, SENSORS, VARIABLES
@@ -25,7 +25,7 @@ def status_topic(station: str, version: int = CONTRACT_VERSION) -> str:
 
 def format_ts(moment: datetime) -> str:
     """ISO 8601 en UTC con sufijo Z y segundos, como pide el contrato."""
-    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 class SimStation:
@@ -78,7 +78,7 @@ class SimStation:
         current = self._state[(sensor, variable)]
         target = spec.mean
         if variable == "temperature":
-            hour = moment.astimezone(timezone.utc).hour + moment.minute / 60
+            hour = moment.astimezone(UTC).hour + moment.minute / 60
             # Ciclo diario simple de ±3 °C con máximo a las 15:00 UTC.
             target += 3.0 * math.sin((hour - 9.0) / 24.0 * 2.0 * math.pi)
         # Retorno parcial al valor típico más ruido.

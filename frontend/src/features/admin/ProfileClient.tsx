@@ -29,7 +29,11 @@ export function ProfileClient() {
       setEditing(false);
       setSaved("Nombre actualizado");
     } catch (e) {
-      setError(e instanceof AdminApiError ? Object.values(e.fields)[0] ?? e.message : "No fue posible guardar");
+      setError(
+        e instanceof AdminApiError
+          ? (Object.values(e.fields)[0] ?? e.message)
+          : "No fue posible guardar",
+      );
     }
   }
 
@@ -42,8 +46,17 @@ export function ProfileClient() {
             <dt className="text-xs font-medium text-slate-500">Nombre</dt>
             {editing ? (
               <dd className="mt-1">
-                <input className={inputClass} aria-label="Nombre" value={name} onChange={(e) => setName(e.target.value)} />
-                {error && <p role="alert" className="mt-1 text-xs text-red-600">{error}</p>}
+                <input
+                  className={inputClass}
+                  aria-label="Nombre"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                {error && (
+                  <p role="alert" className="mt-1 text-xs text-red-600">
+                    {error}
+                  </p>
+                )}
               </dd>
             ) : (
               <dd className="mt-1 text-base font-semibold">{admin.name}</dd>
@@ -58,19 +71,46 @@ export function ProfileClient() {
             <dd className="mt-1">Administrador</dd>
           </div>
         </dl>
-        {saved && !editing && <p role="status" className="text-sm text-emerald-700">{saved}</p>}
+        {saved && !editing && (
+          <p role="status" className="text-sm text-emerald-700">
+            {saved}
+          </p>
+        )}
         <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
           {editing ? (
             <>
               <Button onClick={save}>Guardar</Button>
-              <Button variant="ghost" onClick={() => { setEditing(false); setName(admin.name); setError(""); }}>Cancelar</Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setEditing(false);
+                  setName(admin.name);
+                  setError("");
+                }}
+              >
+                Cancelar
+              </Button>
             </>
           ) : (
-            <Button variant="ghost" onClick={() => { setEditing(true); setSaved(""); }}>Editar perfil</Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setEditing(true);
+                setSaved("");
+              }}
+            >
+              Editar perfil
+            </Button>
           )}
-          <Button variant="ghost" onClick={() => setDialog("password")}>Cambiar contraseña</Button>
-          <Link href="/admin/administrators/new"><Button variant="ghost">Registrar administrador</Button></Link>
-          <Button variant="ghost" className="text-red-600" onClick={() => setDialog("delete")}>Eliminar cuenta</Button>
+          <Button variant="ghost" onClick={() => setDialog("password")}>
+            Cambiar contraseña
+          </Button>
+          <Link href="/admin/administrators/new">
+            <Button variant="ghost">Registrar administrador</Button>
+          </Link>
+          <Button variant="ghost" className="text-red-600" onClick={() => setDialog("delete")}>
+            Eliminar cuenta
+          </Button>
         </div>
       </Card>
       {dialog === "password" && <ChangePasswordDialog onClose={() => setDialog(null)} />}
@@ -91,7 +131,10 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
     setError("");
     setFields({});
     try {
-      await adminSend("POST", "/auth/change-password", { current_password: current, new_password: password });
+      await adminSend("POST", "/auth/change-password", {
+        current_password: current,
+        new_password: password,
+      });
       setDone(true);
       // El servidor cierra todas las sesiones al cambiar la contraseña, también esta.
       setTimeout(() => window.location.assign("/login"), 2500);
@@ -106,22 +149,44 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Cambiar contraseña" onClose={onClose}>
       {done ? (
-        <p role="status" className="text-sm text-emerald-700">Contraseña cambiada. Por seguridad debe iniciar sesión de nuevo…</p>
+        <p role="status" className="text-sm text-emerald-700">
+          Contraseña cambiada. Por seguridad debe iniciar sesión de nuevo…
+        </p>
       ) : (
         <>
           <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
             <Field label="Contraseña actual" error={fields.current_password}>
-              <input className={inputClass} type="password" autoComplete="current-password" value={current}
-                onChange={(e) => setCurrent(e.target.value)} />
+              <input
+                className={inputClass}
+                type="password"
+                autoComplete="current-password"
+                value={current}
+                onChange={(e) => setCurrent(e.target.value)}
+              />
             </Field>
-            <NewPasswordFields password={password} confirm={confirm} onPassword={setPassword} onConfirm={setConfirm}
-              error={fields.new_password} />
-            <Link href="/recover" className="block text-xs text-leaf hover:underline">Olvidé mi contraseña</Link>
+            <NewPasswordFields
+              password={password}
+              confirm={confirm}
+              onPassword={setPassword}
+              onConfirm={setConfirm}
+              error={fields.new_password}
+            />
+            <Link href="/recover" className="block text-xs text-leaf hover:underline">
+              Olvidé mi contraseña
+            </Link>
           </div>
-          {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+          {error && (
+            <p role="alert" className="mt-3 text-sm text-red-600">
+              {error}
+            </p>
+          )}
           <div className="mt-4 flex justify-end gap-2">
-            <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-            <Button disabled={!current || !passwordIsValid(password, confirm)} onClick={save}>Guardar</Button>
+            <Button variant="ghost" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button disabled={!current || !passwordIsValid(password, confirm)} onClick={save}>
+              Guardar
+            </Button>
           </div>
         </>
       )}
@@ -150,20 +215,36 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="Eliminar mi cuenta" onClose={onClose}>
-      <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-        Esta acción es <strong>irreversible</strong>. Su nombre, correo y contraseña se borran; las acciones que hizo
-        quedarán como “Usuario no disponible”. No se puede reactivar la cuenta.
+      <p
+        role="alert"
+        className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+      >
+        Esta acción es <strong>irreversible</strong>. Su nombre, correo y contraseña se borran; las
+        acciones que hizo quedarán como “Usuario no disponible”. No se puede reactivar la cuenta.
       </p>
       <div className="mt-4">
         <Field label="Su contraseña actual" error={fields.password}>
-          <input className={inputClass} type="password" autoComplete="current-password" value={password}
-            onChange={(e) => setPassword(e.target.value)} />
+          <input
+            className={inputClass}
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         </Field>
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-red-600">
+          {error}
+        </p>
+      )}
       <div className="mt-5 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-        <Button variant="danger" disabled={!password} onClick={confirm}>Eliminar mi cuenta</Button>
+        <Button variant="ghost" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button variant="danger" disabled={!password} onClick={confirm}>
+          Eliminar mi cuenta
+        </Button>
       </div>
     </Modal>
   );

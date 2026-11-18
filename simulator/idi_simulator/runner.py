@@ -5,9 +5,9 @@ from __future__ import annotations
 import logging
 import random
 import time
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Callable, Iterable
+from datetime import UTC, datetime
 
 from .faults import Fault, apply_faults
 from .payloads import SimStation, readings_topic
@@ -33,7 +33,7 @@ class Simulator:
         publisher: Publisher,
         faults: Iterable[Fault] = (),
         interval: float = DEFAULT_INTERVAL_SECONDS,
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
         sleep_fn: Callable[[float], None] = time.sleep,
         seed: int | None = None,
     ) -> None:
@@ -51,11 +51,7 @@ class Simulator:
         now = self._now()
         sent: list[Published] = []
         for station in self.stations:
-            active = [
-                f
-                for f in self.faults
-                if f.matches(station.code) and f.is_active(elapsed)
-            ]
+            active = [f for f in self.faults if f.matches(station.code) and f.is_active(elapsed)]
             message = station.reading(now)
             for payload in apply_faults(message, active, self._tick, now, self._rng):
                 topic = readings_topic(station.code)

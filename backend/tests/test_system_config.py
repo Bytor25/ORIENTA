@@ -1,6 +1,6 @@
 """V-15: umbrales y parámetros (servicio y HTTP) y monitores que dependen de ellos."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -14,12 +14,14 @@ from app.system_config.repository import SqlConfigRepository
 from app.system_config.service import SETTINGS, ConfigService
 
 BASE = "/api/v1/admin"
-T0 = datetime(2026, 11, 18, 14, 0, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 18, 14, 0, 0, tzinfo=UTC)
 
 
 @pytest.fixture
 def config(db_engine, clock) -> ConfigService:
-    return ConfigService(SqlConfigRepository(db_engine), SqlStationRepository(db_engine), now_fn=clock)
+    return ConfigService(
+        SqlConfigRepository(db_engine), SqlStationRepository(db_engine), now_fn=clock
+    )
 
 
 def make_station(station_service, admin, name="Parque"):
@@ -42,12 +44,22 @@ def test_set_and_update_a_global_threshold(config, admin):
     assert (saved.warning, saved.critical) == (35, 75)
     updated = config.set_threshold(admin, "pm25", 40, 80)
     assert (updated.warning, updated.critical) == (40, 80)
-    assert sum(1 for r in config.list_thresholds() if r.warning is not None) == 1  # actualiza, no duplica
+    assert (
+        sum(1 for r in config.list_thresholds() if r.warning is not None) == 1
+    )  # actualiza, no duplica
 
 
 @pytest.mark.parametrize(
     "warning,critical",
-    [(75, 35), (50, 50), (None, 75), (35, None), (None, None), (float("nan"), 10), (1, float("inf"))],
+    [
+        (75, 35),
+        (50, 50),
+        (None, 75),
+        (35, None),
+        (None, None),
+        (float("nan"), 10),
+        (1, float("inf")),
+    ],
 )
 def test_the_warning_threshold_must_be_lower_than_the_critical(config, admin, warning, critical):
     """RF-144."""
@@ -72,7 +84,9 @@ def test_a_station_threshold_overrides_and_is_listed(config, admin, station_serv
     config.set_threshold(admin, "pm25", 35, 75)
     record = config.set_threshold(admin, "pm25", 100, 200, station_id=station.id)
     assert (record.warning, record.critical) == (35, 75)  # el global no cambia
-    assert [(o.station_code, o.warning, o.critical) for o in record.overrides] == [("est-001", 100, 200)]
+    assert [(o.station_code, o.warning, o.critical) for o in record.overrides] == [
+        ("est-001", 100, 200)
+    ]
 
 
 def test_clearing_thresholds(config, admin, station_service):
@@ -133,7 +147,9 @@ def test_update_settings(config, admin):
 def test_invalid_settings_are_rejected_and_nothing_changes(config, admin, values):
     with pytest.raises(InvalidValidationError):
         config.update_settings(admin, values)
-    assert {s["key"]: s["value"] for s in config.get_settings()} == {k: s.default for k, s in SETTINGS.items()}
+    assert {s["key"]: s["value"] for s in config.get_settings()} == {
+        k: s.default for k, s in SETTINGS.items()
+    }
 
 
 def test_updating_nothing_is_an_error(config, admin):
@@ -148,13 +164,19 @@ def test_the_connection_monitor_follows_the_configured_limit(config, admin):
     store = MemoryStore.demo(1)
     store.update_station(1, state=StationState.ACTIVE, last_message_at=T0)
     now = T0 + timedelta(minutes=11)
-    monitor = ConnectionMonitor(store, store, store, max_silence=config.max_silence, now_fn=lambda: now)
+    monitor = ConnectionMonitor(
+        store, store, store, max_silence=config.max_silence, now_fn=lambda: now
+    )
     assert monitor.check() == ["est-001"]  # 11 min > 10 min (valor por defecto)
 
     store2 = MemoryStore.demo(1)
     store2.update_station(1, state=StationState.ACTIVE, last_message_at=T0)
-    config.update_settings(admin, {"max_silence_seconds": 1200})  # el administrador lo sube a 20 min
-    monitor2 = ConnectionMonitor(store2, store2, store2, max_silence=config.max_silence, now_fn=lambda: now)
+    config.update_settings(
+        admin, {"max_silence_seconds": 1200}
+    )  # el administrador lo sube a 20 min
+    monitor2 = ConnectionMonitor(
+        store2, store2, store2, max_silence=config.max_silence, now_fn=lambda: now
+    )
     assert monitor2.check() == []  # 11 min <= 20 min
 
 
@@ -171,7 +193,9 @@ class StatusSource:
 
 def test_the_broker_link_alert_opens_once_after_the_grace_period_and_closes_on_reconnect():
     store, source, clock = MemoryStore(), StatusSource(), {"now": T0}
-    monitor = BrokerLinkMonitor(store, source, grace=timedelta(seconds=60), now_fn=lambda: clock["now"])
+    monitor = BrokerLinkMonitor(
+        store, source, grace=timedelta(seconds=60), now_fn=lambda: clock["now"]
+    )
     assert monitor.check() is False and store.alerts == []
 
     source.status = {"connected": False, "last_disconnected_at": T0, "disconnect_count": 1}
@@ -183,7 +207,11 @@ def test_the_broker_link_alert_opens_once_after_the_grace_period_and_closes_on_r
     assert monitor.check() is True
     assert len(store.alerts) == 1  # una sola por episodio
     alert = store.alerts[0]
-    assert alert.kind is AlertKind.BROKER_DISCONNECTED and alert.station_id is None and not alert.closed
+    assert (
+        alert.kind is AlertKind.BROKER_DISCONNECTED
+        and alert.station_id is None
+        and not alert.closed
+    )
 
     source.status = {"connected": True, "last_disconnected_at": T0, "disconnect_count": 1}
     assert monitor.check() is False
@@ -192,7 +220,9 @@ def test_the_broker_link_alert_opens_once_after_the_grace_period_and_closes_on_r
 
 def test_a_brief_disconnection_does_not_raise_an_alert():
     store, source, clock = MemoryStore(), StatusSource(), {"now": T0}
-    monitor = BrokerLinkMonitor(store, source, grace=timedelta(seconds=60), now_fn=lambda: clock["now"])
+    monitor = BrokerLinkMonitor(
+        store, source, grace=timedelta(seconds=60), now_fn=lambda: clock["now"]
+    )
     source.status = {"connected": False, "last_disconnected_at": T0, "disconnect_count": 1}
     clock["now"] = T0 + timedelta(seconds=20)
     monitor.check()
@@ -212,17 +242,30 @@ def test_thresholds_api_flow(admin_api):
     assert ok.status_code == 200 and (ok.json()["warning"], ok.json()["critical"]) == (35, 75)
     bad = admin_api.put(f"{BASE}/thresholds/pm25", json={"warning": 90, "critical": 75})
     assert bad.status_code == 400 and "warning" in bad.json()["errors"]["fields"]
-    assert admin_api.put(f"{BASE}/thresholds/no_existe", json={"warning": 1, "critical": 2}).status_code == 404
+    assert (
+        admin_api.put(
+            f"{BASE}/thresholds/no_existe", json={"warning": 1, "critical": 2}
+        ).status_code
+        == 404
+    )
     assert admin_api.delete(f"{BASE}/thresholds/pm25").status_code == 204
     assert admin_api.delete(f"{BASE}/thresholds/pm25").status_code == 404
 
 
 def test_station_threshold_and_settings_api(admin_api):
     sid = admin_api.post(
-        f"{BASE}/stations", json={"name": "Parque", "latitude": 6.1552, "longitude": -75.3738, "sensors": ["honeywell"]}
+        f"{BASE}/stations",
+        json={
+            "name": "Parque",
+            "latitude": 6.1552,
+            "longitude": -75.3738,
+            "sensors": ["honeywell"],
+        },
     ).json()["station"]["id"]
     admin_api.put(f"{BASE}/thresholds/pm25", json={"warning": 35, "critical": 75})
-    over = admin_api.put(f"{BASE}/stations/{sid}/thresholds/pm25", json={"warning": 100, "critical": 200})
+    over = admin_api.put(
+        f"{BASE}/stations/{sid}/thresholds/pm25", json={"warning": 100, "critical": 200}
+    )
     assert over.json()["overrides"][0]["station_code"] == "est-001"
     assert admin_api.delete(f"{BASE}/stations/{sid}/thresholds/pm25").status_code == 204
 
@@ -230,7 +273,10 @@ def test_station_threshold_and_settings_api(admin_api):
     assert {s["key"] for s in settings} == {"update_interval_seconds", "max_silence_seconds"}
     saved = admin_api.put(f"{BASE}/settings", json={"values": {"max_silence_seconds": 900}})
     assert {s["key"]: s["value"] for s in saved.json()}["max_silence_seconds"] == 900
-    assert admin_api.put(f"{BASE}/settings", json={"values": {"max_silence_seconds": 5}}).status_code == 400
+    assert (
+        admin_api.put(f"{BASE}/settings", json={"values": {"max_silence_seconds": 5}}).status_code
+        == 400
+    )
 
 
 def test_the_refresh_interval_is_public_and_follows_the_setting(admin_api, api):
@@ -241,7 +287,13 @@ def test_the_refresh_interval_is_public_and_follows_the_setting(admin_api, api):
 
 def test_the_station_alert_level_is_part_of_the_admin_station(admin_api):
     created = admin_api.post(
-        f"{BASE}/stations", json={"name": "Parque", "latitude": 6.1552, "longitude": -75.3738, "sensors": ["honeywell"]}
+        f"{BASE}/stations",
+        json={
+            "name": "Parque",
+            "latitude": 6.1552,
+            "longitude": -75.3738,
+            "sensors": ["honeywell"],
+        },
     ).json()["station"]
     assert created["alert_level"] == "Ninguno"
 

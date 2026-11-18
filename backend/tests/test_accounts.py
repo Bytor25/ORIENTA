@@ -1,7 +1,6 @@
 """F3.4 y F3.5: contraseña, perfil, eliminación de cuenta, registro de administradores y recuperación."""
 
 import re
-from datetime import timedelta
 
 import pytest
 import sqlalchemy as sa
@@ -14,7 +13,6 @@ from app.auth.store import AdminStore
 from app.core.exceptions import InvalidValidationError, ResourceConflictError, UnauthorizedError
 from app.db import tables as t
 from app.main import app
-
 from conftest import ADMIN_EMAIL, ADMIN_PASSWORD
 
 NEW_PASSWORD = "Nueva-Clave-2026!"
@@ -29,7 +27,9 @@ def mailer() -> LogEmailSender:
 def accounts(db_engine, clock, admin, mailer) -> AccountService:
     store = AdminStore(db_engine)
     auth = AuthService(store, now_fn=clock)
-    return AccountService(store, auth, mailer, "https://plataforma.example", RecoveryPolicy(), now_fn=clock)
+    return AccountService(
+        store, auth, mailer, "https://plataforma.example", RecoveryPolicy(), now_fn=clock
+    )
 
 
 @pytest.fixture
@@ -127,7 +127,11 @@ def test_deleting_anonymizes_the_account_and_keeps_the_id(accounts, admin, auth,
         row = conn.execute(sa.select(t.administrador).where(t.administrador.c.id == admin.id)).one()
     assert row.estado == "Deleted" and row.nombre == "Usuario no disponible"
     assert row.hash_contrasena is None and row.hash_contrasena_anterior is None
-    assert row.correo != ADMIN_EMAIL and row.correo.endswith("@invalid.local") and row.eliminado_por == admin.id
+    assert (
+        row.correo != ADMIN_EMAIL
+        and row.correo.endswith("@invalid.local")
+        and row.eliminado_por == admin.id
+    )
     assert auth.authenticate(token) is None  # sesión cerrada
     with pytest.raises(UnauthorizedError):
         auth.login(ADMIN_EMAIL, ADMIN_PASSWORD)
@@ -273,24 +277,49 @@ def test_http_forgot_password_answers_the_same_for_any_email(api, admin, http_ma
 def test_http_full_recovery_flow(api, admin, http_mailer):
     api.post("/api/v1/auth/forgot-password", json={"email": ADMIN_EMAIL})
     token = token_from(http_mailer)
-    assert api.get("/api/v1/auth/reset-password/check", params={"token": token}).json() == {"valid": True}
-    assert api.post("/api/v1/auth/reset-password", json={"token": token, "new_password": NEW_PASSWORD}).status_code == 204
-    assert api.get("/api/v1/auth/reset-password/check", params={"token": token}).json() == {"valid": False}
-    assert api.post("/api/v1/auth/login", json={"email": ADMIN_EMAIL, "password": NEW_PASSWORD}).status_code == 200
-    bad = api.post("/api/v1/auth/reset-password", json={"token": token, "new_password": "Otra-Clave-2026!"})
+    assert api.get("/api/v1/auth/reset-password/check", params={"token": token}).json() == {
+        "valid": True
+    }
+    assert (
+        api.post(
+            "/api/v1/auth/reset-password", json={"token": token, "new_password": NEW_PASSWORD}
+        ).status_code
+        == 204
+    )
+    assert api.get("/api/v1/auth/reset-password/check", params={"token": token}).json() == {
+        "valid": False
+    }
+    assert (
+        api.post(
+            "/api/v1/auth/login", json={"email": ADMIN_EMAIL, "password": NEW_PASSWORD}
+        ).status_code
+        == 200
+    )
+    bad = api.post(
+        "/api/v1/auth/reset-password", json={"token": token, "new_password": "Otra-Clave-2026!"}
+    )
     assert bad.status_code == 400
 
 
 def test_http_change_password_needs_a_session(api):
-    response = api.post("/api/v1/auth/change-password", json={"current_password": "a", "new_password": "b"},
-                        headers={"X-Requested-With": "x"})
+    response = api.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "a", "new_password": "b"},
+        headers={"X-Requested-With": "x"},
+    )
     assert response.status_code == 401
 
 
 def test_http_change_password(admin_api):
-    bad = admin_api.post("/api/v1/auth/change-password", json={"current_password": "mal", "new_password": NEW_PASSWORD})
+    bad = admin_api.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "mal", "new_password": NEW_PASSWORD},
+    )
     assert bad.status_code == 400 and "current_password" in bad.json()["errors"]["fields"]
-    ok = admin_api.post("/api/v1/auth/change-password", json={"current_password": ADMIN_PASSWORD, "new_password": NEW_PASSWORD})
+    ok = admin_api.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": ADMIN_PASSWORD, "new_password": NEW_PASSWORD},
+    )
     assert ok.status_code == 204
     assert admin_api.get("/api/v1/auth/me").status_code == 401  # su propia sesión también se cerró
 
@@ -304,23 +333,45 @@ def test_http_profile_and_role(admin_api):
 
 def test_http_register_admin_requires_a_session(api):
     body = {"name": "Luis", "email": "luis@ejemplo.org", "password": NEW_PASSWORD}
-    assert api.post("/api/v1/admin/administrators", json=body, headers={"X-Requested-With": "x"}).status_code == 401
+    assert (
+        api.post(
+            "/api/v1/admin/administrators", json=body, headers={"X-Requested-With": "x"}
+        ).status_code
+        == 401
+    )
 
 
 def test_http_register_admin_and_login_as_them(admin_api, api):
     body = {"name": "Luis Gómez", "email": "luis@ejemplo.org", "password": NEW_PASSWORD}
     assert admin_api.post("/api/v1/admin/administrators", json=body).status_code == 201
     assert admin_api.post("/api/v1/admin/administrators", json=body).status_code == 409
-    weak = admin_api.post("/api/v1/admin/administrators", json={**body, "email": "otro@ejemplo.org", "password": "x"})
+    weak = admin_api.post(
+        "/api/v1/admin/administrators", json={**body, "email": "otro@ejemplo.org", "password": "x"}
+    )
     assert weak.status_code == 400 and "password" in weak.json()["errors"]["fields"]
 
 
 def test_http_delete_account_closes_the_session(admin_api):
-    admin_api.post("/api/v1/admin/administrators", json={"name": "Luis", "email": "luis@ejemplo.org", "password": NEW_PASSWORD})
-    assert admin_api.post("/api/v1/admin/profile/delete", json={"password": "mal"}).status_code == 400
-    assert admin_api.post("/api/v1/admin/profile/delete", json={"password": ADMIN_PASSWORD}).status_code == 204
+    admin_api.post(
+        "/api/v1/admin/administrators",
+        json={"name": "Luis", "email": "luis@ejemplo.org", "password": NEW_PASSWORD},
+    )
+    assert (
+        admin_api.post("/api/v1/admin/profile/delete", json={"password": "mal"}).status_code == 400
+    )
+    assert (
+        admin_api.post(
+            "/api/v1/admin/profile/delete", json={"password": ADMIN_PASSWORD}
+        ).status_code
+        == 204
+    )
     assert admin_api.get("/api/v1/auth/me").status_code == 401
-    assert admin_api.post("/api/v1/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}).status_code == 401
+    assert (
+        admin_api.post(
+            "/api/v1/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
+        ).status_code
+        == 401
+    )
 
 
 def test_http_last_admin_cannot_delete_their_account(admin_api):

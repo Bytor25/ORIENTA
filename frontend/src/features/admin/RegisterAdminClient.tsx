@@ -24,7 +24,10 @@ export function RegisterAdminClient() {
     try {
       await adminSend("POST", "/admin/administrators", { name, email, password });
       setCreated(email);
-      setName(""); setEmail(""); setPassword(""); setConfirm("");
+      setName("");
+      setEmail("");
+      setPassword("");
+      setConfirm("");
     } catch (err) {
       if (err instanceof AdminApiError) {
         setFields(err.fields);
@@ -38,11 +41,15 @@ export function RegisterAdminClient() {
       <PageHeader eyebrow="ADMINISTRACIÓN" title="Registrar administrador" />
       <Card className="max-w-xl">
         <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          La cuenta queda activa de inmediato con la contraseña que defina aquí. Entréguesela a la persona por un canal
-          seguro; luego puede cambiarla desde su perfil o con “Olvidé mi contraseña”.
+          La cuenta queda activa de inmediato con la contraseña que defina aquí. Entréguesela a la
+          persona por un canal seguro; luego puede cambiarla desde su perfil o con “Olvidé mi
+          contraseña”.
         </p>
         {created && (
-          <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <p
+            role="status"
+            className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+          >
             Administrador registrado: {created}
           </p>
         )}
@@ -51,14 +58,38 @@ export function RegisterAdminClient() {
             <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           <Field label="Correo electrónico" error={fields.email}>
-            <input className={inputClass} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input
+              className={inputClass}
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </Field>
-          <NewPasswordFields label="Contraseña" password={password} confirm={confirm} onPassword={setPassword}
-            onConfirm={setConfirm} error={fields.password} />
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          <NewPasswordFields
+            label="Contraseña"
+            password={password}
+            confirm={confirm}
+            onPassword={setPassword}
+            onConfirm={setConfirm}
+            error={fields.password}
+          />
+          {error && (
+            <p role="alert" className="text-sm text-red-600">
+              {error}
+            </p>
+          )}
           <div className="flex gap-2">
-            <Button type="submit" disabled={!name.trim() || !email || !passwordIsValid(password, confirm)}>Registrar</Button>
-            <Link href="/admin/stations"><Button type="button" variant="ghost">Cancelar</Button></Link>
+            <Button
+              type="submit"
+              disabled={!name.trim() || !email || !passwordIsValid(password, confirm)}
+            >
+              Registrar
+            </Button>
+            <Link href="/admin/stations">
+              <Button type="button" variant="ghost">
+                Cancelar
+              </Button>
+            </Link>
           </div>
         </form>
       </Card>

@@ -32,7 +32,9 @@ class LogEmailSender:
 
 
 class SmtpEmailSender:
-    def __init__(self, host: str, port: int, username: str, password: str, sender: str, timeout: float = 15.0) -> None:
+    def __init__(
+        self, host: str, port: int, username: str, password: str, sender: str, timeout: float = 15.0
+    ) -> None:
         self._host, self._port, self._username, self._password = host, port, username, password
         self._sender, self._timeout = sender, timeout
 
@@ -42,7 +44,9 @@ class SmtpEmailSender:
         message.set_content(body)
         context = ssl.create_default_context()
         if self._port == 465:
-            with smtplib.SMTP_SSL(self._host, self._port, timeout=self._timeout, context=context) as smtp:
+            with smtplib.SMTP_SSL(
+                self._host, self._port, timeout=self._timeout, context=context
+            ) as smtp:
                 self._deliver(smtp, message)
         else:
             with smtplib.SMTP(self._host, self._port, timeout=self._timeout) as smtp:

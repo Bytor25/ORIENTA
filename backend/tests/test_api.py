@@ -11,9 +11,7 @@ def test_allows_configured_frontend_origin(client):
     )
 
     assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == (
-        "http://192.168.56.1:3000"
-    )
+    assert response.headers["access-control-allow-origin"] == ("http://192.168.56.1:3000")
 
 
 def test_returns_station_history(client):

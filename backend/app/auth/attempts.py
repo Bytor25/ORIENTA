@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Callable
+from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
 
@@ -29,7 +29,7 @@ def _key(value: str) -> str:
 
 
 def _utc(moment: datetime) -> datetime:
-    return moment.astimezone(timezone.utc) if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,7 @@ class LoginAttempts:
         self,
         engine: sa.Engine,
         limits: LoginLimits = LoginLimits(),
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._engine = engine
         self._limits = limits
@@ -55,7 +55,8 @@ class LoginAttempts:
         rows = conn.execute(
             sa.select(t.intento_login.c.ocurrido_en)
             .where(
-                t.intento_login.c.tipo == kind, t.intento_login.c.clave == key,
+                t.intento_login.c.tipo == kind,
+                t.intento_login.c.clave == key,
                 t.intento_login.c.ocurrido_en > _utc(now - self._limits.window),
             )
             .order_by(t.intento_login.c.ocurrido_en)
@@ -74,9 +75,19 @@ class LoginAttempts:
         """Cuánto falta para poder intentar de nuevo; ``timedelta(0)`` si puede intentar."""
         now = self._now()
         with self._engine.connect() as conn:
-            waits = [self._retry_after(self._failures(conn, "cuenta", _key(email), now), self._limits.max_failures_account, now)]
+            waits = [
+                self._retry_after(
+                    self._failures(conn, "cuenta", _key(email), now),
+                    self._limits.max_failures_account,
+                    now,
+                )
+            ]
             if ip:
-                waits.append(self._retry_after(self._failures(conn, "ip", _key(ip), now), self._limits.max_failures_ip, now))
+                waits.append(
+                    self._retry_after(
+                        self._failures(conn, "ip", _key(ip), now), self._limits.max_failures_ip, now
+                    )
+                )
         return max(waits)
 
     def record_failure(self, email: str, ip: str | None) -> None:
@@ -91,11 +102,17 @@ class LoginAttempts:
     def clear_account(self, email: str) -> None:
         """Un inicio correcto borra los fallos de esa cuenta (no los de la IP)."""
         with self._engine.begin() as conn:
-            conn.execute(sa.delete(t.intento_login).where(
-                t.intento_login.c.tipo == "cuenta", t.intento_login.c.clave == _key(email)))
+            conn.execute(
+                sa.delete(t.intento_login).where(
+                    t.intento_login.c.tipo == "cuenta", t.intento_login.c.clave == _key(email)
+                )
+            )
 
     def purge_old(self) -> int:
         """Borra intentos fuera de la ventana; conviene llamarlo de vez en cuando."""
         with self._engine.begin() as conn:
-            return conn.execute(sa.delete(t.intento_login).where(
-                t.intento_login.c.ocurrido_en <= _utc(self._now() - self._limits.window))).rowcount
+            return conn.execute(
+                sa.delete(t.intento_login).where(
+                    t.intento_login.c.ocurrido_en <= _utc(self._now() - self._limits.window)
+                )
+            ).rowcount

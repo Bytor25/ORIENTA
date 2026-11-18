@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
-from typing import Mapping, Protocol
+from typing import Protocol
 
 from app.ingestion.models import (
     AlertKind,
@@ -63,7 +64,13 @@ class IngestionStore(Protocol):
         Fija el primer mensaje si aún no existe."""
 
     def recent_readings(
-        self, station_id: int, sensor: str, variable: str, above: float, up_to: float | None, limit: int
+        self,
+        station_id: int,
+        sensor: str,
+        variable: str,
+        above: float,
+        up_to: float | None,
+        limit: int,
     ) -> list[tuple[datetime, float]]:
         """Últimas lecturas (de la más reciente a la más antigua) con ``above < valor <= up_to``
         (sin tope si ``up_to`` es None). Es la evidencia de una alerta por umbral (V-17)."""

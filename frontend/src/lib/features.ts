@@ -9,13 +9,11 @@ export const features = {
     true,
   ),
   settings: readFeatureFlag(
-    process.env.NEXT_PUBLIC_FEATURE_SETTINGS ??
-      process.env.VITE_FEATURE_SETTINGS,
+    process.env.NEXT_PUBLIC_FEATURE_SETTINGS ?? process.env.VITE_FEATURE_SETTINGS,
     false,
   ),
   referenceSources: readFeatureFlag(
-    process.env.NEXT_PUBLIC_FEATURE_REFERENCE_SOURCES ??
-      process.env.VITE_FEATURE_REFERENCE_SOURCES,
+    process.env.NEXT_PUBLIC_FEATURE_REFERENCE_SOURCES ?? process.env.VITE_FEATURE_REFERENCE_SOURCES,
     false,
   ),
   mqttFormatEditor: readFeatureFlag(
@@ -29,13 +27,11 @@ export const features = {
     false,
   ),
   deletedStations: readFeatureFlag(
-    process.env.NEXT_PUBLIC_FEATURE_DELETED_STATIONS ??
-      process.env.VITE_FEATURE_DELETED_STATIONS,
+    process.env.NEXT_PUBLIC_FEATURE_DELETED_STATIONS ?? process.env.VITE_FEATURE_DELETED_STATIONS,
     false,
   ),
   accountDeletion: readFeatureFlag(
-    process.env.NEXT_PUBLIC_FEATURE_ACCOUNT_DELETION ??
-      process.env.VITE_FEATURE_ACCOUNT_DELETION,
+    process.env.NEXT_PUBLIC_FEATURE_ACCOUNT_DELETION ?? process.env.VITE_FEATURE_ACCOUNT_DELETION,
     false,
   ),
 };

@@ -45,6 +45,6 @@ class TurnstileCaptcha:
         try:
             response = httpx.post(self._url, data=data, timeout=self._timeout)
             return bool(response.json().get("success"))
-        except Exception:  # noqa: BLE001: si el proveedor no responde, se rechaza (no se deja pasar)
+        except Exception:  # noqa: BLE001 - si el proveedor no responde, se rechaza (no se deja pasar)
             log.exception("No se pudo verificar el captcha")
             return False

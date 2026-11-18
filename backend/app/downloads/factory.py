@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timedelta, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Callable
 
 import sqlalchemy as sa
 
@@ -28,19 +28,26 @@ def build_captcha(settings: Settings) -> Captcha:
 def build_download_service(
     engine: sa.Engine,
     settings: Settings,
-    now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     captcha: Captcha | None = None,
     launcher: Callable[[Callable[[], None]], None] | None = None,
 ) -> DownloadService:
     files_dir = Path(settings.downloads_dir)
     repo = SqlDownloadRepository(engine)
     limits = DownloadLimits(
-        settings.downloads_max_range_days, settings.downloads_max_rows, settings.downloads_max_requests_per_hour,
-        settings.downloads_max_downloads_per_hour, timedelta(hours=settings.downloads_retention_hours),
+        settings.downloads_max_range_days,
+        settings.downloads_max_rows,
+        settings.downloads_max_requests_per_hour,
+        settings.downloads_max_downloads_per_hour,
+        timedelta(hours=settings.downloads_retention_hours),
     )
-    generator = FileGenerator(repo, files_dir, settings.downloads_citation, limits.retention, now_fn)
+    generator = FileGenerator(
+        repo, files_dir, settings.downloads_citation, limits.retention, now_fn
+    )
     kwargs = {"launcher": launcher} if launcher else {}
-    return DownloadService(repo, generator, files_dir, captcha or build_captcha(settings), limits, now_fn, **kwargs)
+    return DownloadService(
+        repo, generator, files_dir, captcha or build_captcha(settings), limits, now_fn, **kwargs
+    )
 
 
 def start_maintenance(service: DownloadService, every_seconds: float = 600.0) -> threading.Event:
@@ -49,7 +56,7 @@ def start_maintenance(service: DownloadService, every_seconds: float = 600.0) ->
     stop = threading.Event()
     try:
         service.fail_interrupted()
-    except Exception:  # noqa: BLE001: el mantenimiento no debe impedir que la API arranque
+    except Exception:  # noqa: BLE001 - el mantenimiento no debe impedir que la API arranque
         log.exception("No se pudo revisar las descargas interrumpidas")
 
     def loop() -> None:

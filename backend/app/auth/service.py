@@ -5,15 +5,18 @@ from __future__ import annotations
 import hashlib
 import secrets
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Callable
+from datetime import UTC, datetime, timedelta
 
 from app.auth import passwords
-from app.auth.store import AdminRecord, AdminStore
 from app.auth.attempts import LoginAttempts
+from app.auth.store import AdminRecord, AdminStore
 from app.core.exceptions import (
-    InvalidValidationError, ResourceConflictError, TooManyAttemptsError, UnauthorizedError,
+    InvalidValidationError,
+    ResourceConflictError,
+    TooManyAttemptsError,
+    UnauthorizedError,
 )
 
 # Vencimiento de la sesión (RQ-06): absoluto y por inactividad. Valores propuestos.
@@ -42,7 +45,7 @@ class AuthService:
         store: AdminStore,
         session_ttl: timedelta = DEFAULT_SESSION_TTL,
         idle_timeout: timedelta = DEFAULT_IDLE_TIMEOUT,
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
         attempts: LoginAttempts | None = None,
     ) -> None:
         self._store = store
@@ -79,11 +82,15 @@ class AuthService:
         email = passwords.normalize_email(email)
         if self._attempts:
             wait = self._attempts.blocked_for(email, ip)
-            if wait.total_seconds() > 0:  # no se comprueba la contraseña: acertarla no salta el bloqueo
+            if (
+                wait.total_seconds() > 0
+            ):  # no se comprueba la contraseña: acertarla no salta el bloqueo
                 raise TooManyAttemptsError(int(wait.total_seconds()) + 1)
         admin = self._store.get_by_email(email)
         # Se verifica siempre (con un hash ficticio si no existe) para igualar tiempos.
-        valid = passwords.verify_password((admin.password_hash if admin else None) or passwords.DUMMY_HASH, password)
+        valid = passwords.verify_password(
+            (admin.password_hash if admin else None) or passwords.DUMMY_HASH, password
+        )
         if admin is None or not valid or admin.state != "Active":
             if self._attempts:
                 self._attempts.record_failure(email, ip)

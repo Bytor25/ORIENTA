@@ -2,17 +2,25 @@ from fastapi import APIRouter, Request, Response, status
 
 from app.api.deps import AccountDep, AdminDep, AuthDep, SettingsDep
 from app.schemas.admin import (
-    AdminOut, ChangePasswordIn, ForgotPasswordIn, LoginRequest, ResetPasswordIn,
+    AdminOut,
+    ChangePasswordIn,
+    ForgotPasswordIn,
+    LoginRequest,
+    ResetPasswordIn,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/login", response_model=AdminOut)
-def login(body: LoginRequest, request: Request, response: Response, auth: AuthDep, settings: SettingsDep) -> AdminOut:
+def login(
+    body: LoginRequest, request: Request, response: Response, auth: AuthDep, settings: SettingsDep
+) -> AdminOut:
     """Inicia sesión con correo y contraseña. Devuelve el mismo error (401) ante
     cualquier fallo. La sesión vive en el servidor y la cookie es ``HttpOnly``."""
-    token, principal = auth.login(body.email, body.password, request.client.host if request.client else None)
+    token, principal = auth.login(
+        body.email, body.password, request.client.host if request.client else None
+    )
     response.set_cookie(
         settings.session_cookie_name,
         token,
@@ -26,7 +34,9 @@ def login(body: LoginRequest, request: Request, response: Response, auth: AuthDe
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(request: Request, response: Response, auth: AuthDep, settings: SettingsDep, _: AdminDep) -> None:
+def logout(
+    request: Request, response: Response, auth: AuthDep, settings: SettingsDep, _: AdminDep
+) -> None:
     """Invalida la sesión en el servidor (RQ-07) y borra la cookie."""
     auth.logout(request.cookies.get(settings.session_cookie_name))
     response.delete_cookie(settings.session_cookie_name, path="/")
@@ -43,9 +53,7 @@ def change_password(body: ChangePasswordIn, admin: AdminDep, accounts: AccountDe
     accounts.change_password(admin, body.current_password, body.new_password)
 
 
-NEUTRAL_RECOVERY_MESSAGE = (
-    "Si el correo corresponde a una cuenta activa, enviamos un enlace para restablecer la contraseña."
-)
+NEUTRAL_RECOVERY_MESSAGE = "Si el correo corresponde a una cuenta activa, enviamos un enlace para restablecer la contraseña."
 
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)

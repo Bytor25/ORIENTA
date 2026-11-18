@@ -1,7 +1,6 @@
 """HU-2.3.1, 2.3.3, 2.3.4 y 2.3.5: administración de estaciones (servicio + SQLite)."""
 
 import json
-from datetime import timedelta
 
 import pytest
 import sqlalchemy as sa
@@ -18,7 +17,6 @@ from app.ingestion.mqtt_client import IncomingMessage
 from app.ingestion.pipeline import IngestionPipeline
 from app.ingestion.topics import readings_topic
 from app.stations.models import NewStation, StationChanges
-
 from conftest import ADMIN_PASSWORD
 
 LAT, LON = 6.1552, -75.3738  # Rionegro, Antioquia
@@ -26,8 +24,12 @@ LAT, LON = 6.1552, -75.3738  # Rionegro, Antioquia
 
 def new_station(**overrides):
     base = dict(
-        name="Estación Parque", latitude=LAT, longitude=LON, sensors=["winsen", "honeywell", "am2305b"],
-        description="Frente al parque principal", address="Calle 50 # 50-10, Rionegro",
+        name="Estación Parque",
+        latitude=LAT,
+        longitude=LON,
+        sensors=["winsen", "honeywell", "am2305b"],
+        description="Frente al parque principal",
+        address="Calle 50 # 50-10, Rionegro",
     )
     base.update(overrides)
     return NewStation(**base)
@@ -44,7 +46,9 @@ def count(engine, table):
 def test_create_leaves_the_station_in_no_data_with_its_sensors(station_service, admin):
     created = station_service.create(admin, new_station())
     s = created.station
-    assert s.state is StationState.NO_DATA  # RF-133 (la historia decía Active; la especificación v6, NoData)
+    assert (
+        s.state is StationState.NO_DATA
+    )  # RF-133 (la historia decía Active; la especificación v6, NoData)
     assert s.code == "est-001"
     assert s.sensors == ("am2305b", "honeywell", "winsen")
     assert (s.latitude, s.longitude) == (LAT, LON)
@@ -64,7 +68,9 @@ def test_the_password_is_not_stored_in_the_database(station_service, admin, db_e
     created = station_service.create(admin, new_station())
     with db_engine.connect() as conn:
         row = conn.execute(sa.select(t.credencial_estacion)).one()
-        dump = json.dumps([list(map(str, r)) for r in conn.execute(sa.text("SELECT * FROM credencial_estacion"))])
+        dump = json.dumps(
+            [list(map(str, r)) for r in conn.execute(sa.text("SELECT * FROM credencial_estacion"))]
+        )
     assert row.usuario_broker == "est-001" and row.sincronizada_con_broker is True
     assert created.credentials.password not in dump  # RQ-61, RQ-93
 
@@ -72,11 +78,16 @@ def test_the_password_is_not_stored_in_the_database(station_service, admin, db_e
 def test_codes_are_assigned_in_sequence_and_a_custom_code_is_allowed(station_service, admin):
     assert station_service.create(admin, new_station()).station.code == "est-001"
     assert station_service.create(admin, new_station(name="Otra")).station.code == "est-002"
-    assert station_service.create(admin, new_station(name="Casera", code="casera-07")).station.code == "casera-07"
+    assert (
+        station_service.create(admin, new_station(name="Casera", code="casera-07")).station.code
+        == "casera-07"
+    )
     assert station_service.create(admin, new_station(name="Otra más")).station.code == "est-004"
 
 
-def test_create_raises_an_informative_alert_with_the_administrator(station_service, admin, db_engine):
+def test_create_raises_an_informative_alert_with_the_administrator(
+    station_service, admin, db_engine
+):
     created = station_service.create(admin, new_station())
     with db_engine.connect() as conn:
         alert = conn.execute(sa.select(t.alerta)).one()
@@ -105,7 +116,9 @@ def test_create_raises_an_informative_alert_with_the_administrator(station_servi
         ({"description": "x" * 2001}, "description"),
     ],
 )
-def test_invalid_data_is_rejected_per_field_and_nothing_is_created(station_service, admin, broker, db_engine, overrides, field):
+def test_invalid_data_is_rejected_per_field_and_nothing_is_created(
+    station_service, admin, broker, db_engine, overrides, field
+):
     with pytest.raises(InvalidValidationError) as error:
         station_service.create(admin, new_station(**overrides))
     assert field in error.value.details["fields"]
@@ -115,7 +128,9 @@ def test_invalid_data_is_rejected_per_field_and_nothing_is_created(station_servi
 
 def test_all_errors_are_reported_together(station_service, admin):
     with pytest.raises(InvalidValidationError) as error:
-        station_service.create(admin, NewStation(name="", latitude=None, longitude=None, sensors=[]))
+        station_service.create(
+            admin, NewStation(name="", latitude=None, longitude=None, sensors=[])
+        )
     assert set(error.value.details["fields"]) == {"name", "location", "sensors"}
 
 
@@ -152,7 +167,7 @@ def test_if_saving_fails_the_broker_user_is_removed(station_service, admin, brok
 
 
 def test_the_admin_list_includes_hidden_but_not_deleted_stations(station_service, admin):
-    a = station_service.create(admin, new_station(name="A")).station
+    station_service.create(admin, new_station(name="A"))
     b = station_service.create(admin, new_station(name="B")).station
     c = station_service.create(admin, new_station(name="C")).station
     station_service.disable(admin, b.id, hide=True)
@@ -177,10 +192,22 @@ def test_a_deleted_station_is_not_found(station_service, admin):
 def test_edit_changes_name_description_and_location(station_service, admin, db_engine):
     s = station_service.create(admin, new_station()).station
     updated = station_service.update(
-        admin, s.id,
-        StationChanges(version=s.version, name="Nuevo nombre", description="Otra", latitude=6.16, longitude=-75.38),
+        admin,
+        s.id,
+        StationChanges(
+            version=s.version,
+            name="Nuevo nombre",
+            description="Otra",
+            latitude=6.16,
+            longitude=-75.38,
+        ),
     )
-    assert (updated.name, updated.description, updated.latitude, updated.longitude) == ("Nuevo nombre", "Otra", 6.16, -75.38)
+    assert (updated.name, updated.description, updated.latitude, updated.longitude) == (
+        "Nuevo nombre",
+        "Otra",
+        6.16,
+        -75.38,
+    )
     assert updated.version == s.version + 1
     assert updated.code == s.code  # el código no se edita
     with db_engine.connect() as conn:
@@ -191,7 +218,9 @@ def test_edit_changes_name_description_and_location(station_service, admin, db_e
 def test_edit_validates_like_create(station_service, admin):
     s = station_service.create(admin, new_station()).station
     with pytest.raises(InvalidValidationError) as error:
-        station_service.update(admin, s.id, StationChanges(version=1, name=" ", latitude=40.4, longitude=-3.7))
+        station_service.update(
+            admin, s.id, StationChanges(version=1, name=" ", latitude=40.4, longitude=-3.7)
+        )
     assert set(error.value.details["fields"]) == {"name", "location"}
     assert station_service.get(s.id).name == s.name  # no cambió nada
 
@@ -220,14 +249,18 @@ def test_a_partial_location_edit_keeps_the_other_coordinate(station_service, adm
 
 def test_the_address_can_be_corrected_by_hand(station_service, admin):
     s = station_service.create(admin, new_station()).station
-    updated = station_service.update(admin, s.id, StationChanges(version=1, address="Dirección corregida"))
+    updated = station_service.update(
+        admin, s.id, StationChanges(version=1, address="Dirección corregida")
+    )
     assert updated.address == "Dirección corregida"
 
 
 # -- deshabilitar, habilitar y mostrar (HU-2.3.4) ----------------------------------------------
 
 
-def test_disable_without_hiding_keeps_the_station_visible_and_stops_listening(station_service, admin, broker):
+def test_disable_without_hiding_keeps_the_station_visible_and_stops_listening(
+    station_service, admin, broker
+):
     s = station_service.create(admin, new_station()).station
     result = station_service.disable(admin, s.id, hide=False)
     assert result.state is StationState.INACTIVE
@@ -259,8 +292,10 @@ def test_every_state_action_raises_an_informative_alert(station_service, admin, 
     with db_engine.connect() as conn:
         rows = conn.execute(sa.select(t.alerta).order_by(t.alerta.c.id)).all()
     assert [r.tipo for r in rows] == [
-        AlertKind.STATION_CREATED.value, AlertKind.STATION_DISABLED.value,
-        AlertKind.STATION_SHOWN.value, AlertKind.STATION_ENABLED.value,
+        AlertKind.STATION_CREATED.value,
+        AlertKind.STATION_DISABLED.value,
+        AlertKind.STATION_SHOWN.value,
+        AlertKind.STATION_ENABLED.value,
     ]
     assert all(r.administrador_id == admin.id and r.estado == "Informative" for r in rows)
 
@@ -288,7 +323,11 @@ def test_the_version_increases_with_every_state_change(station_service, admin):
 
 def test_delete_requires_a_reason_and_a_password(station_service, admin):
     s = station_service.create(admin, new_station()).station
-    for reason, password, field in (("", ADMIN_PASSWORD, "reason"), ("Motivo", "", "password"), ("  ", "", None)):
+    for reason, password, field in (
+        ("", ADMIN_PASSWORD, "reason"),
+        ("Motivo", "", "password"),
+        ("  ", "", None),
+    ):
         with pytest.raises(InvalidValidationError) as error:
             station_service.delete(admin, s.id, reason, password)
         if field:
@@ -305,7 +344,9 @@ def test_a_wrong_password_does_not_delete(station_service, admin, broker):
     assert ("revoke", s.code) not in broker.calls
 
 
-def test_a_valid_delete_marks_it_deleted_with_date_administrator_and_reason(station_service, admin, db_engine, clock, broker):
+def test_a_valid_delete_marks_it_deleted_with_date_administrator_and_reason(
+    station_service, admin, db_engine, clock, broker
+):
     s = station_service.create(admin, new_station()).station
     clock.advance(hours=1)
     deleted = station_service.delete(admin, s.id, "  Retirada por mantenimiento  ", ADMIN_PASSWORD)
@@ -325,9 +366,17 @@ def test_deleting_keeps_the_historical_data(station_service, admin, db_engine):
     s = station_service.create(admin, new_station(sensors=["am2305b"])).station
     store = SqlStore(db_engine)
     pipeline = IngestionPipeline(store, store, store)
-    body = {"v": 1, "station": s.code, "ts": "2026-11-18T14:00:00Z",
-            "sensors": {"am2305b": {"temperature": 22.0, "humidity": 60.0}}}
-    pipeline.handle(IncomingMessage(readings_topic(s.code), s.code, json.dumps(body).encode(), station_service._now()))
+    body = {
+        "v": 1,
+        "station": s.code,
+        "ts": "2026-11-18T14:00:00Z",
+        "sensors": {"am2305b": {"temperature": 22.0, "humidity": 60.0}},
+    }
+    pipeline.handle(
+        IncomingMessage(
+            readings_topic(s.code), s.code, json.dumps(body).encode(), station_service._now()
+        )
+    )
     before = count(db_engine, t.lectura)
     assert before == 2
     station_service.delete(admin, s.id, "Retirada", ADMIN_PASSWORD)
@@ -348,12 +397,18 @@ def test_a_deleted_station_cannot_be_deleted_or_edited_again(station_service, ad
 
 
 def _message(code, when):
-    body = {"v": 1, "station": code, "ts": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "sensors": {"am2305b": {"temperature": 22.0, "humidity": 60.0}}}
+    body = {
+        "v": 1,
+        "station": code,
+        "ts": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "sensors": {"am2305b": {"temperature": 22.0, "humidity": 60.0}},
+    }
     return IncomingMessage(readings_topic(code), code, json.dumps(body).encode(), when)
 
 
-def test_a_disabled_station_stops_being_listened_to_and_resumes_when_enabled(station_service, admin, db_engine, clock):
+def test_a_disabled_station_stops_being_listened_to_and_resumes_when_enabled(
+    station_service, admin, db_engine, clock
+):
     s = station_service.create(admin, new_station(sensors=["am2305b"])).station
     store = SqlStore(db_engine)
     pipeline = IngestionPipeline(store, store, store)
@@ -375,14 +430,22 @@ def test_a_disabled_station_stops_being_listened_to_and_resumes_when_enabled(sta
     assert count(db_engine, t.lectura) == 4
 
 
-def test_a_newly_created_station_accepts_its_first_message(station_service, admin, db_engine, clock):
+def test_a_newly_created_station_accepts_its_first_message(
+    station_service, admin, db_engine, clock
+):
     s = station_service.create(admin, new_station()).station
     assert s.state is StationState.NO_DATA
     store = SqlStore(db_engine)
-    body = {"v": 1, "station": s.code, "ts": clock.now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "sensors": {"am2305b": {"temperature": 22.0, "humidity": 60.0},
-                        "honeywell": {"pm10": 1, "pm25": 1, "pm1": 1},
-                        "winsen": {"temperature": 22.0, "humidity": 60.0, "pm25": 5}}}
+    body = {
+        "v": 1,
+        "station": s.code,
+        "ts": clock.now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "sensors": {
+            "am2305b": {"temperature": 22.0, "humidity": 60.0},
+            "honeywell": {"pm10": 1, "pm25": 1, "pm1": 1},
+            "winsen": {"temperature": 22.0, "humidity": 60.0, "pm25": 5},
+        },
+    }
     result = IngestionPipeline(store, store, store).handle(
         IncomingMessage(readings_topic(s.code), s.code, json.dumps(body).encode(), clock.now)
     )

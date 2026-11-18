@@ -3,7 +3,6 @@
 import pytest
 
 from app.main import app
-
 from conftest import ADMIN_PASSWORD
 
 LAT, LON = 6.1552, -75.3738
@@ -12,8 +11,12 @@ BASE = "/api/v1/admin"
 
 def body(**overrides):
     data = {
-        "name": "Estación Parque", "latitude": LAT, "longitude": LON,
-        "sensors": ["winsen", "honeywell", "am2305b"], "description": "Parque", "address": "Calle 50",
+        "name": "Estación Parque",
+        "latitude": LAT,
+        "longitude": LON,
+        "sensors": ["winsen", "honeywell", "am2305b"],
+        "description": "Parque",
+        "address": "Calle 50",
     }
     data.update(overrides)
     return data
@@ -101,10 +104,14 @@ def test_full_station_lifecycle_through_the_api(admin_api):
     created = admin_api.post(f"{BASE}/stations", json=body()).json()["station"]
     sid = created["id"]
 
-    edited = admin_api.patch(f"{BASE}/stations/{sid}", json={"version": created["version"], "name": "Parque Central"})
+    edited = admin_api.patch(
+        f"{BASE}/stations/{sid}", json={"version": created["version"], "name": "Parque Central"}
+    )
     assert edited.status_code == 200 and edited.json()["name"] == "Parque Central"
 
-    stale = admin_api.patch(f"{BASE}/stations/{sid}", json={"version": created["version"], "name": "Tarde"})
+    stale = admin_api.patch(
+        f"{BASE}/stations/{sid}", json={"version": created["version"], "name": "Tarde"}
+    )
     assert stale.status_code == 409  # edición simultánea
 
     disabled = admin_api.post(f"{BASE}/stations/{sid}/disable", json={"hide": True}).json()
@@ -118,10 +125,14 @@ def test_full_station_lifecycle_through_the_api(admin_api):
     enabled = admin_api.post(f"{BASE}/stations/{sid}/enable").json()
     assert enabled["state"] == "NoData"
 
-    bad = admin_api.post(f"{BASE}/stations/{sid}/delete", json={"reason": "Retirada", "password": "mal"})
+    bad = admin_api.post(
+        f"{BASE}/stations/{sid}/delete", json={"reason": "Retirada", "password": "mal"}
+    )
     assert bad.status_code == 400
     assert admin_api.get(f"{BASE}/stations/{sid}").json()["state"] == "NoData"
-    deleted = admin_api.post(f"{BASE}/stations/{sid}/delete", json={"reason": "Retirada", "password": ADMIN_PASSWORD})
+    deleted = admin_api.post(
+        f"{BASE}/stations/{sid}/delete", json={"reason": "Retirada", "password": ADMIN_PASSWORD}
+    )
     assert deleted.status_code == 200 and deleted.json()["state"] == "Deleted"
     assert admin_api.get(f"{BASE}/stations").json() == []
     assert admin_api.get(f"{BASE}/stations/{sid}").status_code == 404
@@ -160,7 +171,9 @@ def test_alerts_with_the_administrator_are_recorded_for_each_action(admin_api, d
 def test_address_to_coordinates(admin_api, geocoder):
     response = admin_api.get(f"{BASE}/geocode", params={"q": "Calle 50 Rionegro"})
     assert response.status_code == 200
-    assert response.json() == [{"latitude": 6.1552, "longitude": -75.3738, "address": "Rionegro, Antioquia, Colombia"}]
+    assert response.json() == [
+        {"latitude": 6.1552, "longitude": -75.3738, "address": "Rionegro, Antioquia, Colombia"}
+    ]
     assert geocoder.searches == ["Calle 50 Rionegro"]
 
 

@@ -47,7 +47,9 @@ class NewStation:
     sensors: list[str]
     description: str | None = None
     address: str | None = None
-    code: str | None = None  # opcional: por ejemplo, una estación casera; si no, la asigna la plataforma
+    code: str | None = (
+        None  # opcional: por ejemplo, una estación casera; si no, la asigna la plataforma
+    )
     network: str = "wifi"  # LoRa llega en fases futuras (PA-51)
 
 
@@ -80,7 +82,9 @@ class AreaBounds:
     lon_max: float = -75.1
 
     def contains(self, latitude: float, longitude: float) -> bool:
-        return self.lat_min <= latitude <= self.lat_max and self.lon_min <= longitude <= self.lon_max
+        return (
+            self.lat_min <= latitude <= self.lat_max and self.lon_min <= longitude <= self.lon_max
+        )
 
 
 @dataclass

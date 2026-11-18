@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 # Diferencia máxima entre la marca y la hora de llegada (propuesto, PC-02).
 DEFAULT_TOLERANCE = timedelta(minutes=5)
@@ -37,8 +37,8 @@ class TimestampResult:
 
 def _as_utc(moment: datetime) -> datetime:
     if moment.tzinfo is None:
-        return moment.replace(tzinfo=timezone.utc)
-    return moment.astimezone(timezone.utc)
+        return moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC)
 
 
 def _parse(raw: str) -> tuple[datetime | None, bool]:
@@ -55,7 +55,7 @@ def _parse(raw: str) -> tuple[datetime | None, bool]:
     if text.isdigit() and len(text) in (10, 13):
         seconds = int(text) / (1000 if len(text) == 13 else 1)
         try:
-            return datetime.fromtimestamp(seconds, tz=timezone.utc), False
+            return datetime.fromtimestamp(seconds, tz=UTC), False
         except (OverflowError, OSError, ValueError):
             return None, False
     try:

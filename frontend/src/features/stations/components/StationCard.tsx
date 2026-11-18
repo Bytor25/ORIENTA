@@ -11,7 +11,9 @@ export function StationCard({ station }: { station: PublicStation }) {
     <Card className="group transition hover:-translate-y-1 hover:shadow-xl">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-leaf">{station.code}</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-leaf">
+            {station.code}
+          </p>
           <h2 className="mt-1 text-lg font-bold">{station.name}</h2>
         </div>
         <StationBadge state={station.state} level={station.alert_level} />

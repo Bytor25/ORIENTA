@@ -8,12 +8,13 @@ permisos por tópico. No reproduce la seguridad del bróker real (ADR-0007, RNF-
 """
 
 import asyncio
+import contextlib
 import logging
 
 try:
     from amqtt.broker import Broker
 except ImportError:  # pragma: no cover
-    raise SystemExit("Falta amqtt: ejecute  pip install amqtt")
+    raise SystemExit("Falta amqtt: ejecute  pip install amqtt") from None
 
 HOST, PORT = "127.0.0.1", 1883
 
@@ -29,7 +30,10 @@ async def main() -> None:
         }
     )
     await broker.start()
-    print(f"Bróker de desarrollo en {HOST}:{PORT} (sin autenticación). Ctrl+C para detenerlo.", flush=True)
+    print(
+        f"Bróker de desarrollo en {HOST}:{PORT} (sin autenticación). Ctrl+C para detenerlo.",
+        flush=True,
+    )
     try:
         await asyncio.Event().wait()
     finally:
@@ -37,7 +41,5 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
+    with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
-    except KeyboardInterrupt:
-        pass

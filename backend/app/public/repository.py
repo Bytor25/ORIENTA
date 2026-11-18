@@ -4,7 +4,7 @@ aritmética de época para que sea igual en PostgreSQL y en SQLite."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 
 import sqlalchemy as sa
 
@@ -18,7 +18,7 @@ HIDDEN_FROM_PUBLIC = (StationState.HIDDEN.value, StationState.DELETED.value)
 def _aware(moment: datetime | None) -> datetime | None:
     if moment is None:
         return None
-    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -122,7 +122,9 @@ class SqlPublicRepository:
 
     def get_station(self, code: str, with_values: bool = True) -> StationView | None:
         with self._engine.connect() as conn:
-            found = self._stations(conn, sa.and_(self._visible(), t.estacion.c.codigo == code), with_values)
+            found = self._stations(
+                conn, sa.and_(self._visible(), t.estacion.c.codigo == code), with_values
+            )
         return found[0] if found else None
 
     def _stations(self, conn: sa.Connection, where, with_values: bool = False) -> list[StationView]:
@@ -134,12 +136,21 @@ class SqlPublicRepository:
         sensors: dict[int, list[SensorView]] = {i: [] for i in ids}
         sensor_rows = conn.execute(
             sa.select(
-                t.estacion_sensor.c.estacion_id, t.sensor_catalogo.c.id.label("sensor_id"),
-                t.sensor_catalogo.c.clave, t.sensor_catalogo.c.nombre_corto, t.estacion_sensor.c.estado,
+                t.estacion_sensor.c.estacion_id,
+                t.sensor_catalogo.c.id.label("sensor_id"),
+                t.sensor_catalogo.c.clave,
+                t.sensor_catalogo.c.nombre_corto,
+                t.estacion_sensor.c.estado,
                 t.estacion_sensor.c.ultimo_dato_en,
             )
-            .select_from(t.estacion_sensor.join(t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id))
-            .where(t.estacion_sensor.c.estacion_id.in_(ids), t.estacion_sensor.c.retirado_en.is_(None))
+            .select_from(
+                t.estacion_sensor.join(
+                    t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id
+                )
+            )
+            .where(
+                t.estacion_sensor.c.estacion_id.in_(ids), t.estacion_sensor.c.retirado_en.is_(None)
+            )
             .order_by(t.sensor_catalogo.c.id)
         ).all()
 
@@ -147,7 +158,9 @@ class SqlPublicRepository:
         if with_values:
             newest = (
                 sa.select(
-                    t.lectura.c.estacion_id, t.lectura.c.sensor_id, t.lectura.c.variable_id,
+                    t.lectura.c.estacion_id,
+                    t.lectura.c.sensor_id,
+                    t.lectura.c.variable_id,
                     sa.func.max(t.lectura.c.tiempo).label("tiempo"),
                 )
                 .where(t.lectura.c.estacion_id.in_(ids), t.lectura.c.valor.is_not(None))
@@ -156,8 +169,14 @@ class SqlPublicRepository:
             )
             for r in conn.execute(
                 sa.select(
-                    t.lectura.c.estacion_id, t.lectura.c.sensor_id, t.lectura.c.valor, t.lectura.c.tiempo,
-                    t.variable.c.clave, t.variable.c.nombre, t.variable.c.simbolo, t.variable.c.unidad,
+                    t.lectura.c.estacion_id,
+                    t.lectura.c.sensor_id,
+                    t.lectura.c.valor,
+                    t.lectura.c.tiempo,
+                    t.variable.c.clave,
+                    t.variable.c.nombre,
+                    t.variable.c.simbolo,
+                    t.variable.c.unidad,
                 )
                 .select_from(
                     t.lectura.join(
@@ -177,20 +196,31 @@ class SqlPublicRepository:
                 )
         for r in sensor_rows:
             sensors[r.estacion_id].append(
-                SensorView(r.clave, r.nombre_corto, r.estado, _aware(r.ultimo_dato_en),
-                           tuple(latest.get((r.estacion_id, r.sensor_id), [])))
+                SensorView(
+                    r.clave,
+                    r.nombre_corto,
+                    r.estado,
+                    _aware(r.ultimo_dato_en),
+                    tuple(latest.get((r.estacion_id, r.sensor_id), [])),
+                )
             )
 
         alerts: dict[int, list[VariableAlert]] = {i: [] for i in ids}
         for r in conn.execute(
-            sa.select(t.alerta.c.estacion_id, t.sensor_catalogo.c.clave.label("sensor"),
-                      t.variable.c.clave.label("variable"), t.alerta.c.estado)
+            sa.select(
+                t.alerta.c.estacion_id,
+                t.sensor_catalogo.c.clave.label("sensor"),
+                t.variable.c.clave.label("variable"),
+                t.alerta.c.estado,
+            )
             .select_from(
-                t.alerta.join(t.sensor_catalogo, t.sensor_catalogo.c.id == t.alerta.c.sensor_id)
-                .join(t.variable, t.variable.c.id == t.alerta.c.variable_id)
+                t.alerta.join(
+                    t.sensor_catalogo, t.sensor_catalogo.c.id == t.alerta.c.sensor_id
+                ).join(t.variable, t.variable.c.id == t.alerta.c.variable_id)
             )
             .where(
-                t.alerta.c.estacion_id.in_(ids), t.alerta.c.cerrada_en.is_(None),
+                t.alerta.c.estacion_id.in_(ids),
+                t.alerta.c.cerrada_en.is_(None),
                 t.alerta.c.estado.in_(["Warning", "Critical"]),
             )
             .order_by(t.alerta.c.id)
@@ -199,11 +229,18 @@ class SqlPublicRepository:
 
         return [
             StationView(
-                id=r.id, code=r.codigo, name=r.nombre, description=r.descripcion, address=r.direccion,
+                id=r.id,
+                code=r.codigo,
+                name=r.nombre,
+                description=r.descripcion,
+                address=r.direccion,
                 latitude=None if r.latitud is None else float(r.latitud),
                 longitude=None if r.longitud is None else float(r.longitud),
-                state=r.estado, alert_level=r.nivel_alerta, last_message_at=_aware(r.ultimo_mensaje_en),
-                sensors=tuple(sensors[r.id]), alerts=tuple(alerts[r.id]),
+                state=r.estado,
+                alert_level=r.nivel_alerta,
+                last_message_at=_aware(r.ultimo_mensaje_en),
+                sensors=tuple(sensors[r.id]),
+                alerts=tuple(alerts[r.id]),
             )
             for r in rows
         ]
@@ -213,15 +250,26 @@ class SqlPublicRepository:
     def catalog(self) -> list[CatalogSensor]:
         with self._engine.connect() as conn:
             sensors = conn.execute(
-                sa.select(t.sensor_catalogo).where(t.sensor_catalogo.c.activo.is_(True)).order_by(t.sensor_catalogo.c.id)
+                sa.select(t.sensor_catalogo)
+                .where(t.sensor_catalogo.c.activo.is_(True))
+                .order_by(t.sensor_catalogo.c.id)
             ).all()
             result = []
             for s in sensors:
                 variables = tuple(
                     CatalogVariable(r.clave, r.nombre, r.simbolo, r.unidad)
                     for r in conn.execute(
-                        sa.select(t.variable.c.clave, t.variable.c.nombre, t.variable.c.simbolo, t.variable.c.unidad)
-                        .select_from(t.sensor_variable.join(t.variable, t.variable.c.id == t.sensor_variable.c.variable_id))
+                        sa.select(
+                            t.variable.c.clave,
+                            t.variable.c.nombre,
+                            t.variable.c.simbolo,
+                            t.variable.c.unidad,
+                        )
+                        .select_from(
+                            t.sensor_variable.join(
+                                t.variable, t.variable.c.id == t.sensor_variable.c.variable_id
+                            )
+                        )
                         .where(t.sensor_variable.c.sensor_id == s.id)
                         .order_by(t.variable.c.id)
                     )
@@ -233,7 +281,9 @@ class SqlPublicRepository:
         """(nombre, unidad) de una variable, o None si no existe."""
         with self._engine.connect() as conn:
             row = conn.execute(
-                sa.select(t.variable.c.nombre, t.variable.c.unidad).where(t.variable.c.clave == variable)
+                sa.select(t.variable.c.nombre, t.variable.c.unidad).where(
+                    t.variable.c.clave == variable
+                )
             ).first()
         return (row.nombre, row.unidad) if row else None
 
@@ -248,48 +298,73 @@ class SqlPublicRepository:
         return (epoch // seconds) * seconds  # // = división entera (/ sería real)
 
     def series(
-        self, codes: list[str] | None, sensor: str, variable: str, since: datetime, bucket_seconds: int
+        self,
+        codes: list[str] | None,
+        sensor: str,
+        variable: str,
+        since: datetime,
+        bucket_seconds: int,
     ) -> list[StationSeries]:
         """Promedio, mínimo, máximo y número de lecturas por intervalo, solo de estaciones visibles.
         Los intervalos sin lecturas no aparecen: son huecos y no se interpolan (RN-34)."""
         bucket = self._bucket(bucket_seconds).label("bucket")
         with self._engine.connect() as conn:
-            stations_query = sa.select(t.estacion.c.id, t.estacion.c.codigo, t.estacion.c.nombre).where(self._visible())
+            stations_query = sa.select(
+                t.estacion.c.id, t.estacion.c.codigo, t.estacion.c.nombre
+            ).where(self._visible())
             if codes is not None:
                 stations_query = stations_query.where(t.estacion.c.codigo.in_(codes))
             stations = conn.execute(stations_query.order_by(t.estacion.c.id)).all()
             if not stations:
                 return []
-            sensor_id = conn.execute(sa.select(t.sensor_catalogo.c.id).where(t.sensor_catalogo.c.clave == sensor)).scalar()
-            variable_id = conn.execute(sa.select(t.variable.c.id).where(t.variable.c.clave == variable)).scalar()
+            sensor_id = conn.execute(
+                sa.select(t.sensor_catalogo.c.id).where(t.sensor_catalogo.c.clave == sensor)
+            ).scalar()
+            variable_id = conn.execute(
+                sa.select(t.variable.c.id).where(t.variable.c.clave == variable)
+            ).scalar()
             by_station: dict[int, list[SeriesPoint]] = {s.id: [] for s in stations}
             if sensor_id is not None and variable_id is not None:
-                since_utc = since.astimezone(timezone.utc) if since.tzinfo else since.replace(tzinfo=timezone.utc)
+                since_utc = since.astimezone(UTC) if since.tzinfo else since.replace(tzinfo=UTC)
                 rows = conn.execute(
                     sa.select(
-                        t.lectura.c.estacion_id, bucket,
-                        sa.func.avg(t.lectura.c.valor).label("avg"), sa.func.min(t.lectura.c.valor).label("min"),
-                        sa.func.max(t.lectura.c.valor).label("max"), sa.func.count(t.lectura.c.valor).label("n"),
+                        t.lectura.c.estacion_id,
+                        bucket,
+                        sa.func.avg(t.lectura.c.valor).label("avg"),
+                        sa.func.min(t.lectura.c.valor).label("min"),
+                        sa.func.max(t.lectura.c.valor).label("max"),
+                        sa.func.count(t.lectura.c.valor).label("n"),
                     )
                     .where(
                         t.lectura.c.estacion_id.in_([s.id for s in stations]),
-                        t.lectura.c.sensor_id == sensor_id, t.lectura.c.variable_id == variable_id,
-                        t.lectura.c.valor.is_not(None), t.lectura.c.tiempo >= since_utc,
+                        t.lectura.c.sensor_id == sensor_id,
+                        t.lectura.c.variable_id == variable_id,
+                        t.lectura.c.valor.is_not(None),
+                        t.lectura.c.tiempo >= since_utc,
                     )
                     .group_by(t.lectura.c.estacion_id, bucket)
                     .order_by(t.lectura.c.estacion_id, bucket)
                 ).all()
                 for r in rows:
                     by_station[r.estacion_id].append(
-                        SeriesPoint(datetime.fromtimestamp(int(r.bucket), tz=timezone.utc), float(r.avg),
-                                    float(r.min), float(r.max), int(r.n))
+                        SeriesPoint(
+                            datetime.fromtimestamp(int(r.bucket), tz=UTC),
+                            float(r.avg),
+                            float(r.min),
+                            float(r.max),
+                            int(r.n),
+                        )
                     )
         return [StationSeries(s.codigo, s.nombre, tuple(by_station[s.id])) for s in stations]
 
     # -- últimos registros ----------------------------------------------------------------------------
 
     def readings(
-        self, limit: int, station_code: str | None = None, sensor: str | None = None, variable: str | None = None
+        self,
+        limit: int,
+        station_code: str | None = None,
+        sensor: str | None = None,
+        variable: str | None = None,
     ) -> list[ReadingRow]:
         conditions = [self._visible(), t.lectura.c.valor.is_not(None)]
         if station_code:
@@ -301,9 +376,15 @@ class SqlPublicRepository:
         with self._engine.connect() as conn:
             rows = conn.execute(
                 sa.select(
-                    t.lectura.c.tiempo, t.estacion.c.codigo, t.estacion.c.nombre, t.sensor_catalogo.c.clave.label("sensor"),
-                    t.variable.c.clave.label("variable"), t.variable.c.nombre.label("variable_nombre"),
-                    t.variable.c.unidad, t.lectura.c.valor, t.lectura.c.corregida,
+                    t.lectura.c.tiempo,
+                    t.estacion.c.codigo,
+                    t.estacion.c.nombre,
+                    t.sensor_catalogo.c.clave.label("sensor"),
+                    t.variable.c.clave.label("variable"),
+                    t.variable.c.nombre.label("variable_nombre"),
+                    t.variable.c.unidad,
+                    t.lectura.c.valor,
+                    t.lectura.c.corregida,
                 )
                 .select_from(
                     t.lectura.join(t.estacion, t.estacion.c.id == t.lectura.c.estacion_id)
@@ -315,7 +396,16 @@ class SqlPublicRepository:
                 .limit(limit)
             ).all()
         return [
-            ReadingRow(_aware(r.tiempo), r.codigo, r.nombre, r.sensor, r.variable, r.variable_nombre, r.unidad,
-                       r.valor, bool(r.corregida))
+            ReadingRow(
+                _aware(r.tiempo),
+                r.codigo,
+                r.nombre,
+                r.sensor,
+                r.variable,
+                r.variable_nombre,
+                r.unidad,
+                r.valor,
+                bool(r.corregida),
+            )
             for r in rows
         ]

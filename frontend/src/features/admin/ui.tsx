@@ -7,20 +7,36 @@ export const inputClass =
   "mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100";
 
 export function Field({
-  label, error, hint, children,
-}: { label: string; error?: string; hint?: string; children: React.ReactNode }) {
+  label,
+  error,
+  hint,
+  children,
+}: {
+  label: string;
+  error?: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
     <label className="block text-sm font-medium text-slate-700">
       {label}
       {children}
-      {hint && !error && <span className="mt-1 block text-xs font-normal text-slate-400">{hint}</span>}
-      {error && <span role="alert" className="mt-1 block text-xs font-normal text-red-600">{error}</span>}
+      {hint && !error && (
+        <span className="mt-1 block text-xs font-normal text-slate-400">{hint}</span>
+      )}
+      {error && (
+        <span role="alert" className="mt-1 block text-xs font-normal text-red-600">
+          {error}
+        </span>
+      )}
     </label>
   );
 }
 
 export function Button({
-  variant = "primary", className, ...props
+  variant = "primary",
+  className,
+  ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" }) {
   return (
     <button
@@ -38,8 +54,14 @@ export function Button({
 
 /** Ventana de confirmación (C-05). Escape o *Cancelar* la cierran. */
 export function Modal({
-  title, onClose, children,
-}: { title: string; onClose: () => void; children: React.ReactNode }) {
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -49,8 +71,14 @@ export function Modal({
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl outline-none">
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl outline-none"
+      >
         <h2 className="text-lg font-bold">{title}</h2>
         <div className="mt-4">{children}</div>
       </div>
@@ -58,7 +86,15 @@ export function Modal({
   );
 }
 
-export function PageHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
+export function PageHeader({
+  eyebrow,
+  title,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  children?: React.ReactNode;
+}) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>

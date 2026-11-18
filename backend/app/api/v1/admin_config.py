@@ -18,9 +18,18 @@ public_router = APIRouter(prefix="/config", tags=["config"])
 
 def to_out(r: ThresholdRecord) -> ThresholdOut:
     return ThresholdOut(
-        variable=r.variable, name=r.name, unit=r.unit, warning=r.warning, critical=r.critical,
+        variable=r.variable,
+        name=r.name,
+        unit=r.unit,
+        warning=r.warning,
+        critical=r.critical,
         overrides=[
-            ThresholdOverrideOut(station_id=o.station_id, station_code=o.station_code, warning=o.warning, critical=o.critical)
+            ThresholdOverrideOut(
+                station_id=o.station_id,
+                station_code=o.station_code,
+                warning=o.warning,
+                critical=o.critical,
+            )
             for o in r.overrides
         ],
     )
@@ -33,7 +42,9 @@ def list_thresholds(admin: AdminDep, service: ConfigServiceDep) -> list[Threshol
 
 
 @router.put("/thresholds/{variable}", response_model=ThresholdOut)
-def set_threshold(variable: str, body: ThresholdIn, admin: AdminDep, service: ConfigServiceDep) -> ThresholdOut:
+def set_threshold(
+    variable: str, body: ThresholdIn, admin: AdminDep, service: ConfigServiceDep
+) -> ThresholdOut:
     """Umbral global de la variable. La advertencia debe ser menor que el crítico (RF-144)."""
     return to_out(service.set_threshold(admin, variable, body.warning, body.critical))
 
@@ -48,11 +59,17 @@ def set_station_threshold(
     station_id: int, variable: str, body: ThresholdIn, admin: AdminDep, service: ConfigServiceDep
 ) -> ThresholdOut:
     """Sobrescribe el umbral de la variable solo en esa estación (propuesta de PA-24)."""
-    return to_out(service.set_threshold(admin, variable, body.warning, body.critical, station_id=station_id))
+    return to_out(
+        service.set_threshold(admin, variable, body.warning, body.critical, station_id=station_id)
+    )
 
 
-@router.delete("/stations/{station_id}/thresholds/{variable}", status_code=status.HTTP_204_NO_CONTENT)
-def clear_station_threshold(station_id: int, variable: str, admin: AdminDep, service: ConfigServiceDep) -> None:
+@router.delete(
+    "/stations/{station_id}/thresholds/{variable}", status_code=status.HTTP_204_NO_CONTENT
+)
+def clear_station_threshold(
+    station_id: int, variable: str, admin: AdminDep, service: ConfigServiceDep
+) -> None:
     service.clear_threshold(variable, station_id=station_id)
 
 
@@ -62,7 +79,9 @@ def get_settings(admin: AdminDep, service: ConfigServiceDep) -> list[SettingOut]
 
 
 @router.put("/settings", response_model=list[SettingOut])
-def update_settings(body: SettingsIn, admin: AdminDep, service: ConfigServiceDep) -> list[SettingOut]:
+def update_settings(
+    body: SettingsIn, admin: AdminDep, service: ConfigServiceDep
+) -> list[SettingOut]:
     return [SettingOut(**item) for item in service.update_settings(admin, body.values)]
 
 

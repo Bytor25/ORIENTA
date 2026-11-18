@@ -9,7 +9,7 @@ datos) o *Ok*; *Warning* por umbrales y anomalías llega con F2.6.
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 from app.ingestion.models import SensorState, StationState
 

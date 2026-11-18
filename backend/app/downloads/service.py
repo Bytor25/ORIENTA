@@ -8,18 +8,26 @@ from __future__ import annotations
 import hashlib
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Callable
 
 from app.core.exceptions import (
-    InvalidValidationError, RateLimitedError, ResourceConflictError, ResourceNotFoundError,
+    InvalidValidationError,
+    RateLimitedError,
+    ResourceConflictError,
+    ResourceNotFoundError,
 )
 from app.downloads.captcha import Captcha
 from app.downloads.generator import FileGenerator
 from app.downloads.repository import (
-    ACTIVE_STATES, CANCELED, ERROR, GENERATED, DownloadFilters, DownloadRecord, SqlDownloadRepository,
+    ACTIVE_STATES,
+    ERROR,
+    GENERATED,
+    DownloadFilters,
+    DownloadRecord,
+    SqlDownloadRepository,
 )
 
 FORMATS = ("csv", "json")
@@ -61,7 +69,7 @@ class DownloadService:
         files_dir: Path,
         captcha: Captcha,
         limits: DownloadLimits = DownloadLimits(),
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
         launcher: Callable[[Callable[[], None]], None] = _start_thread,
     ) -> None:
         self._repo, self._generator, self._dir = repo, generator, files_dir
@@ -83,25 +91,38 @@ class DownloadService:
         filters = self._validate(format, date_from, date_to, stations, sensors, variables)
         if not self._captcha.verify(captcha_token, ip):
             raise InvalidValidationError(
-                "No se pudo verificar que usted no es un robot", _fields(captcha_token="Resuelva la verificación")
+                "No se pudo verificar que usted no es un robot",
+                _fields(captcha_token="Resuelva la verificación"),
             )
         key = ip_key(ip)
-        self._enforce_rate("generar", key, self._limits.max_requests_per_hour,
-                           "Superó el límite de archivos por hora")
+        self._enforce_rate(
+            "generar",
+            key,
+            self._limits.max_requests_per_hour,
+            "Superó el límite de archivos por hora",
+        )
         if self._repo.active_for(key):
-            raise ResourceConflictError("Ya tiene un archivo en generación: espere a que termine o cancélelo")
+            raise ResourceConflictError(
+                "Ya tiene un archivo en generación: espere a que termine o cancélelo"
+            )
         self._repo.record_access("generar", key, self._now())
 
         total = self._repo.count(filters)
         if total == 0:
-            raise InvalidValidationError("No hay datos para esos filtros", _fields(filters="No hay datos para esos filtros"))
+            raise InvalidValidationError(
+                "No hay datos para esos filtros", _fields(filters="No hay datos para esos filtros")
+            )
         if total > self._limits.max_rows:
             raise InvalidValidationError(
                 f"El archivo tendría {total:,} registros y el máximo es {self._limits.max_rows:,}. "
-                "Reduzca el rango de fechas o elija menos estaciones o variables.".replace(",", "."),
+                "Reduzca el rango de fechas o elija menos estaciones o variables.".replace(
+                    ",", "."
+                ),
                 _fields(filters="Demasiados registros"),
             )
-        self._delete_previous_files(key)  # solo se conserva el último archivo de cada persona (RN-40)
+        self._delete_previous_files(
+            key
+        )  # solo se conserva el último archivo de cada persona (RN-40)
         job = self._repo.create(key, filters, total, self._now())
         self._launch(lambda: self._generator.run(job.id))
         return self._repo.get(job.id) or job  # estado más reciente (puede haber avanzado)
@@ -121,14 +142,22 @@ class DownloadService:
                 problems["date_to"] = f"El rango máximo es de {self._limits.max_range_days} días"
         clean = lambda values: tuple(dict.fromkeys(v.strip() for v in values if v and v.strip()))  # noqa: E731
         stations, sensors, variables = clean(stations), clean(sensors), clean(variables)
-        for name, values in (("stations", stations), ("sensors", sensors), ("variables", variables)):
+        for name, values in (
+            ("stations", stations),
+            ("sensors", sensors),
+            ("variables", variables),
+        ):
             if len(values) > MAX_CODES:
                 problems[name] = "Demasiados elementos"
         if problems:
             raise InvalidValidationError("Revise los filtros", _fields(**problems))
         filters = DownloadFilters(fmt, date_from, date_to, stations, sensors, variables)  # type: ignore[arg-type]
         unknown = self._repo.unknown_codes(filters)
-        for name, found in (("stations", unknown.stations), ("sensors", unknown.sensors), ("variables", unknown.variables)):
+        for name, found in (
+            ("stations", unknown.stations),
+            ("sensors", unknown.sensors),
+            ("variables", unknown.variables),
+        ):
             if found:
                 problems[name] = "No disponibles: " + ", ".join(found)
         if problems:
@@ -140,7 +169,9 @@ class DownloadService:
         recent = self._repo.accesses_since(kind, key, now - timedelta(hours=1))
         if len(recent) >= maximum:
             wait = max(1, int((recent[0] + timedelta(hours=1) - now).total_seconds()) + 1)
-            raise RateLimitedError(f"{message}. Intente de nuevo en {max(1, -(-wait // 60))} minuto(s).", wait)
+            raise RateLimitedError(
+                f"{message}. Intente de nuevo en {max(1, -(-wait // 60))} minuto(s).", wait
+            )
 
     # -- consultar, cancelar y descargar --------------------------------------------------------
 
@@ -168,8 +199,12 @@ class DownloadService:
         if self._dir.resolve() not in path.parents:  # nunca servir fuera de la carpeta de descargas
             raise GoneError("El archivo ya no está disponible: genere uno nuevo")
         key = ip_key(ip)
-        self._enforce_rate("descargar", key, self._limits.max_downloads_per_hour,
-                           "Superó el límite de descargas por hora")
+        self._enforce_rate(
+            "descargar",
+            key,
+            self._limits.max_downloads_per_hour,
+            "Superó el límite de descargas por hora",
+        )
         self._repo.record_access("descargar", key, self._now())
         name = f"datos_idi-fr-05_{job.filters.date_from}_{job.filters.date_to}.{job.format}"
         return path, name, MEDIA_TYPES[job.format]
@@ -196,7 +231,7 @@ class DownloadService:
         if self._dir.exists():
             known = self._repo.known_file_names()
             for f in self._dir.iterdir():
-                age = now - datetime.fromtimestamp(f.stat().st_mtime, timezone.utc)
+                age = now - datetime.fromtimestamp(f.stat().st_mtime, UTC)
                 if f.is_file() and f.name not in known and age > self._limits.retention:
                     f.unlink(missing_ok=True)
         return len(expired)
@@ -206,5 +241,10 @@ class DownloadService:
         jobs = self._repo.interrupted()
         for job in jobs:
             Path(self._dir / f"{job.id}.part").unlink(missing_ok=True)
-            self._repo.update(job.id, self._now(), state=ERROR, error="Se interrumpió porque el servidor se reinició. Genere el archivo de nuevo.")
+            self._repo.update(
+                job.id,
+                self._now(),
+                state=ERROR,
+                error="Se interrumpió porque el servidor se reinició. Genere el archivo de nuevo.",
+            )
         return len(jobs)

@@ -6,12 +6,12 @@ from fastapi import APIRouter, Query, status
 
 from app.api.deps import AdminDep, GeocoderDep, StationServiceDep
 from app.schemas.admin import (
+    AdminRefOut,
     CreatedStationOut,
     CreateStationIn,
-    AdminRefOut,
     CredentialsOut,
-    DeleteIn,
     DeletedStationOut,
+    DeleteIn,
     DisableIn,
     PlaceOut,
     RegenerateIn,
@@ -26,22 +26,39 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 def to_out(record: StationRecord) -> StationOut:
     return StationOut(
-        id=record.id, code=record.code, name=record.name, description=record.description,
-        address=record.address, latitude=record.latitude, longitude=record.longitude,
-        state=record.state, alert_level=record.alert_level, action_label=sm.button_label(record.state), version=record.version,
-        sensors=list(record.sensors), created_at=record.created_at, last_message_at=record.last_message_at,
+        id=record.id,
+        code=record.code,
+        name=record.name,
+        description=record.description,
+        address=record.address,
+        latitude=record.latitude,
+        longitude=record.longitude,
+        state=record.state,
+        alert_level=record.alert_level,
+        action_label=sm.button_label(record.state),
+        version=record.version,
+        sensors=list(record.sensors),
+        created_at=record.created_at,
+        last_message_at=record.last_message_at,
     )
 
 
 @router.post("/stations", response_model=CreatedStationOut, status_code=status.HTTP_201_CREATED)
-def create_station(body: CreateStationIn, admin: AdminDep, service: StationServiceDep) -> CreatedStationOut:
+def create_station(
+    body: CreateStationIn, admin: AdminDep, service: StationServiceDep
+) -> CreatedStationOut:
     """Crea una estación (V-14). Las credenciales se devuelven **una sola vez**."""
     created = service.create(
         admin,
         NewStation(
-            name=body.name, latitude=body.latitude, longitude=body.longitude,  # type: ignore[arg-type]
-            sensors=body.sensors, description=body.description, address=body.address,
-            code=body.code, network=body.network,
+            name=body.name,
+            latitude=body.latitude,
+            longitude=body.longitude,  # type: ignore[arg-type]
+            sensors=body.sensors,
+            description=body.description,
+            address=body.address,
+            code=body.code,
+            network=body.network,
         ),
     )
     c = created.credentials
@@ -65,10 +82,15 @@ def list_deleted_stations(admin: AdminDep, service: StationServiceDep) -> list[D
     que no hay estaciones eliminadas (la vista muestra su mensaje). Va antes de ``/stations/{id}``."""
     return [
         DeletedStationOut(
-            id=item.station.id, code=item.station.code, name=item.station.name, address=item.station.address,
-            deleted_at=item.station.deleted_at, reason=item.station.delete_reason,
+            id=item.station.id,
+            code=item.station.code,
+            name=item.station.name,
+            address=item.station.address,
+            deleted_at=item.station.deleted_at,
+            reason=item.station.delete_reason,
             deleted_by=AdminRefOut(id=item.station.deleted_by, name=item.deleted_by_name)
-            if item.station.deleted_by else None,
+            if item.station.deleted_by
+            else None,
         )
         for item in service.list_deleted()
     ]
@@ -85,10 +107,15 @@ def update_station(
 ) -> StationOut:
     return to_out(
         service.update(
-            admin, station_id,
+            admin,
+            station_id,
             StationChanges(
-                version=body.version, name=body.name, description=body.description,
-                address=body.address, latitude=body.latitude, longitude=body.longitude,
+                version=body.version,
+                name=body.name,
+                description=body.description,
+                address=body.address,
+                latitude=body.latitude,
+                longitude=body.longitude,
             ),
         )
     )
@@ -126,13 +153,20 @@ def regenerate_credentials(
     """Regenera las credenciales de la estación (V-28). Las anteriores dejan de funcionar
     de inmediato; las nuevas se devuelven **una sola vez**. Exige la contraseña."""
     c = service.regenerate_credentials(admin, station_id, body.password)
-    return CredentialsOut(username=c.username, password=c.password, topic=c.topic, broker_synced=c.broker_synced)
+    return CredentialsOut(
+        username=c.username, password=c.password, topic=c.topic, broker_synced=c.broker_synced
+    )
 
 
 @router.get("/geocode", response_model=list[PlaceOut])
-def geocode(admin: AdminDep, geocoder: GeocoderDep, q: str = Query(min_length=3, max_length=200)) -> list[PlaceOut]:
+def geocode(
+    admin: AdminDep, geocoder: GeocoderDep, q: str = Query(min_length=3, max_length=200)
+) -> list[PlaceOut]:
     """Dirección → coordenadas (HU-2.3.2)."""
-    return [PlaceOut(latitude=p.latitude, longitude=p.longitude, address=p.address) for p in geocoder.search(q)]
+    return [
+        PlaceOut(latitude=p.latitude, longitude=p.longitude, address=p.address)
+        for p in geocoder.search(q)
+    ]
 
 
 @router.get("/geocode/reverse", response_model=PlaceOut | None)
@@ -144,4 +178,8 @@ def reverse_geocode(
 ) -> PlaceOut | None:
     """Coordenadas → dirección (HU-2.3.2). ``null`` si no hay resultado."""
     place = geocoder.reverse(lat, lon)
-    return PlaceOut(latitude=place.latitude, longitude=place.longitude, address=place.address) if place else None
+    return (
+        PlaceOut(latitude=place.latitude, longitude=place.longitude, address=place.address)
+        if place
+        else None
+    )

@@ -6,6 +6,7 @@ Create Date: 2026-11-19
 
 F3.3: ``descarga`` (tarea y estado de cada generación) y ``descarga_acceso`` (límite por IP).
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -34,13 +35,19 @@ def upgrade() -> None:
         sa.Column("actualizado_en", sa.DateTime(timezone=True), nullable=False),
         sa.Column("vence_en", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint(
-            "estado IN ('Validating','Generating','Generated','Error','Canceled')", name="ck_descarga_estado"
+            "estado IN ('Validating','Generating','Generated','Error','Canceled')",
+            name="ck_descarga_estado",
         ),
     )
     op.create_index("ix_descarga_ip", "descarga", ["ip_hash", "creado_en"])
     op.create_table(
         "descarga_acceso",
-        sa.Column("id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+        sa.Column(
+            "id",
+            sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+            primary_key=True,
+            autoincrement=True,
+        ),
         sa.Column("tipo", sa.String(10), nullable=False),
         sa.Column("ip_hash", sa.String(64), nullable=False),
         sa.Column("ocurrido_en", sa.DateTime(timezone=True), nullable=False),

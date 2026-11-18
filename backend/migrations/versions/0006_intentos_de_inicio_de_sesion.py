@@ -7,6 +7,7 @@ Create Date: 2026-11-18
 RQ-05: límite de intentos por cuenta y por IP con bloqueo progresivo. La clave es un
 SHA-256 (del correo normalizado o de la IP): la tabla no guarda correos ni IP en claro.
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -19,7 +20,12 @@ depends_on = None
 def upgrade() -> None:
     op.create_table(
         "intento_login",
-        sa.Column("id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+        sa.Column(
+            "id",
+            sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+            primary_key=True,
+            autoincrement=True,
+        ),
         sa.Column("tipo", sa.String(8), nullable=False),
         sa.Column("clave", sa.String(64), nullable=False),
         sa.Column("ocurrido_en", sa.DateTime(timezone=True), nullable=False),

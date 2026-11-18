@@ -6,15 +6,15 @@ import hashlib
 import logging
 import secrets
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Callable
+from datetime import UTC, datetime, timedelta
 
 from app.auth import passwords
 from app.auth.mail import EmailSender
 from app.auth.service import AdminPrincipal, AuthService
 from app.auth.store import AdminStore
-from app.core.exceptions import InvalidValidationError, ResourceConflictError, UnauthorizedError
+from app.core.exceptions import InvalidValidationError, ResourceConflictError
 
 log = logging.getLogger("auth.accounts")
 
@@ -47,7 +47,7 @@ class AccountService:
         mailer: EmailSender,
         public_base_url: str,
         policy: RecoveryPolicy = RecoveryPolicy(),
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._store, self._auth, self._mailer = store, auth, mailer
         self._base_url = public_base_url.rstrip("/")
@@ -72,7 +72,10 @@ class AccountService:
     def change_password(self, admin: AdminPrincipal, current: str, new: str) -> None:
         record = self._store.get_by_id(admin.id)
         if record is None or not passwords.verify_password(record.password_hash or "", current):
-            raise InvalidValidationError("La contraseña actual es incorrecta", _fields(current_password="Contraseña incorrecta"))
+            raise InvalidValidationError(
+                "La contraseña actual es incorrecta",
+                _fields(current_password="Contraseña incorrecta"),
+            )
         self._check_new_password(new, record.password_hash)
         self._store.set_password(admin.id, passwords.hash_password(new), record.password_hash)
         # Cierra las demás sesiones: si alguien más la tenía abierta, deja de servir (RQ-48).
@@ -83,9 +86,13 @@ class AccountService:
     def update_name(self, admin: AdminPrincipal, name: str) -> AdminPrincipal:
         name = " ".join(name.split())
         if not name:
-            raise InvalidValidationError("El nombre es obligatorio", _fields(name="El nombre es obligatorio"))
+            raise InvalidValidationError(
+                "El nombre es obligatorio", _fields(name="El nombre es obligatorio")
+            )
         if len(name) > 128:
-            raise InvalidValidationError("El nombre es demasiado largo", _fields(name="Máximo 128 caracteres"))
+            raise InvalidValidationError(
+                "El nombre es demasiado largo", _fields(name="Máximo 128 caracteres")
+            )
         self._store.set_name(admin.id, name)
         return AdminPrincipal(admin.id, name, admin.email)
 
@@ -94,30 +101,41 @@ class AccountService:
         al último administrador activo, para que la plataforma no se quede sin quién la administre."""
         record = self._store.get_by_id(admin.id)
         if record is None or not passwords.verify_password(record.password_hash or "", password):
-            raise InvalidValidationError("Contraseña incorrecta", _fields(password="Contraseña incorrecta"))
+            raise InvalidValidationError(
+                "Contraseña incorrecta", _fields(password="Contraseña incorrecta")
+            )
         if self._store.count_active() <= 1:
             raise ResourceConflictError(
                 "Es el último administrador activo: registre a otro antes de eliminar esta cuenta"
             )
         now = self._now()
-        self._store.anonymize(admin.id, now, DELETED_NAME, f"eliminado-{uuid.uuid4().hex}@invalid.local")
+        self._store.anonymize(
+            admin.id, now, DELETED_NAME, f"eliminado-{uuid.uuid4().hex}@invalid.local"
+        )
         self._store.revoke_all_sessions(admin.id, now)
 
     # -- registrar a otro administrador (V-13) -----------------------------------------------
 
-    def register_admin(self, creator: AdminPrincipal, name: str, email: str, password: str) -> AdminPrincipal:
+    def register_admin(
+        self, creator: AdminPrincipal, name: str, email: str, password: str
+    ) -> AdminPrincipal:
         """La cuenta queda *Active* con la contraseña indicada. Cómo se la comunica el administrador
         a la persona y si debe cambiarla al primer ingreso sigue abierto (``PA-48``)."""
         try:
             record = self._auth.create_admin(name, email, password)
         except ResourceConflictError:
-            raise ResourceConflictError("Ya existe un administrador con ese correo", _fields(email="Ya está registrado"))
+            raise ResourceConflictError(
+                "Ya existe un administrador con ese correo", _fields(email="Ya está registrado")
+            ) from None
         except InvalidValidationError as exc:
             if exc.details.get("field") == "password":
                 raise InvalidValidationError(
-                    exc.message, _fields(password="La contraseña " + "; ".join(exc.details.get("problems", [])))
-                )
-            raise InvalidValidationError(exc.message, _fields(name="Nombre y correo válidos son obligatorios"))
+                    exc.message,
+                    _fields(password="La contraseña " + "; ".join(exc.details.get("problems", []))),
+                ) from None
+            raise InvalidValidationError(
+                exc.message, _fields(name="Nombre y correo válidos son obligatorios")
+            ) from None
         log.info("Administrador %s registró la cuenta %s", creator.id, record.id)
         return AdminPrincipal(record.id, record.name, record.email)
 
@@ -153,7 +171,9 @@ class AccountService:
     def _valid_token(self, token: str):
         found = self._store.get_recovery_token(_hash(token)) if token else None
         if (
-            found is None or found.used_at is not None or found.invalidated_at is not None
+            found is None
+            or found.used_at is not None
+            or found.invalidated_at is not None
             or self._now() >= found.expires_at
         ):
             return None

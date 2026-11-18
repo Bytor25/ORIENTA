@@ -49,7 +49,8 @@ class BrokerAdmin(Protocol):
 class LocalBrokerAdmin:
     def create_credentials(self, code: str) -> StationCredentials:
         LOGGER.warning(
-            "Credenciales de %s generadas SIN instalarlas en el bróker (F2.5/SPK-02 pendiente)", code
+            "Credenciales de %s generadas SIN instalarlas en el bróker (F2.5/SPK-02 pendiente)",
+            code,
         )
         return StationCredentials(
             username=code,
@@ -59,9 +60,14 @@ class LocalBrokerAdmin:
         )
 
     def regenerate_credentials(self, code: str) -> StationCredentials:
-        LOGGER.warning("Credenciales de %s regeneradas SIN instalarlas en el bróker (sin integración)", code)
+        LOGGER.warning(
+            "Credenciales de %s regeneradas SIN instalarlas en el bróker (sin integración)", code
+        )
         return StationCredentials(
-            username=code, password=secrets.token_urlsafe(24), topic=readings_topic(code), broker_synced=False
+            username=code,
+            password=secrets.token_urlsafe(24),
+            topic=readings_topic(code),
+            broker_synced=False,
         )
 
     def suspend(self, code: str) -> None:

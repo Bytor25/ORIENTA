@@ -10,6 +10,7 @@ F2.5: formatos del mensaje con sus versiones y el formato asignado a cada estaci
 ``estacion.formato_id`` no lleva clave foránea (SQLite no permite agregarla con
 ``ALTER TABLE``); la aplicación valida que el formato exista.
 """
+
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
@@ -48,7 +49,9 @@ def upgrade() -> None:
         sa.Column("activa", sa.Boolean, nullable=False, server_default=sa.false()),
         sa.UniqueConstraint("formato_id", "numero", name="uq_formato_version_numero"),
     )
-    op.create_index("ix_formato_version_formato_activa", "formato_version", ["formato_id", "activa"])
+    op.create_index(
+        "ix_formato_version_formato_activa", "formato_version", ["formato_id", "activa"]
+    )
 
     # Fabricantes de los sensores iniciales que se deducen del modelo. El de AM2305B
     # no está en la especificación: queda sin definir hasta confirmarlo con la hoja técnica.

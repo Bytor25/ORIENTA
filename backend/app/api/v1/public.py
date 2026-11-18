@@ -8,8 +8,16 @@ from fastapi import APIRouter, HTTPException, Query, status
 from app.api.deps import PublicServiceDep
 from app.public.repository import StationView
 from app.schemas.public import (
-    PublicAlertOut, PublicSensorCatalogOut, PublicSensorOut, PublicStationOut, PublicValueOut,
-    PublicVariableOut, ReadingOut, SeriesOut, SeriesPointOut, StationSeriesOut,
+    PublicAlertOut,
+    PublicSensorCatalogOut,
+    PublicSensorOut,
+    PublicStationOut,
+    PublicValueOut,
+    PublicVariableOut,
+    ReadingOut,
+    SeriesOut,
+    SeriesPointOut,
+    StationSeriesOut,
 )
 
 router = APIRouter(prefix="/public", tags=["public"])
@@ -17,17 +25,38 @@ router = APIRouter(prefix="/public", tags=["public"])
 
 def _station(v: StationView) -> PublicStationOut:
     return PublicStationOut(
-        code=v.code, name=v.name, description=v.description, address=v.address, latitude=v.latitude,
-        longitude=v.longitude, state=v.state, alert_level=v.alert_level, last_message_at=v.last_message_at,
+        code=v.code,
+        name=v.name,
+        description=v.description,
+        address=v.address,
+        latitude=v.latitude,
+        longitude=v.longitude,
+        state=v.state,
+        alert_level=v.alert_level,
+        last_message_at=v.last_message_at,
         sensors=[
             PublicSensorOut(
-                key=s.key, name=s.name, state=s.state, last_data_at=s.last_data_at,
-                values=[PublicValueOut(variable=x.variable, name=x.name, symbol=x.symbol, unit=x.unit,
-                                       value=x.value, time=x.time) for x in s.values],
+                key=s.key,
+                name=s.name,
+                state=s.state,
+                last_data_at=s.last_data_at,
+                values=[
+                    PublicValueOut(
+                        variable=x.variable,
+                        name=x.name,
+                        symbol=x.symbol,
+                        unit=x.unit,
+                        value=x.value,
+                        time=x.time,
+                    )
+                    for x in s.values
+                ],
             )
             for s in v.sensors
         ],
-        alerts=[PublicAlertOut(sensor=a.sensor, variable=a.variable, level=a.level) for a in v.alerts],
+        alerts=[
+            PublicAlertOut(sensor=a.sensor, variable=a.variable, level=a.level) for a in v.alerts
+        ],
     )
 
 
@@ -51,8 +80,12 @@ def catalog(service: PublicServiceDep) -> list[PublicSensorCatalogOut]:
     """Sensores y variables para los filtros (la lista de variables depende del sensor)."""
     return [
         PublicSensorCatalogOut(
-            key=s.key, name=s.name,
-            variables=[PublicVariableOut(key=v.key, name=v.name, symbol=v.symbol, unit=v.unit) for v in s.variables],
+            key=s.key,
+            name=s.name,
+            variables=[
+                PublicVariableOut(key=v.key, name=v.name, symbol=v.symbol, unit=v.unit)
+                for v in s.variables
+            ],
         )
         for s in service.catalog()
     ]
@@ -63,7 +96,9 @@ def series(
     service: PublicServiceDep,
     sensor: Annotated[str, Query(min_length=1, max_length=32)],
     variable: Annotated[str, Query(min_length=1, max_length=32)],
-    station: Annotated[list[str] | None, Query(description="Repetir para varias; omitir para todas")] = None,
+    station: Annotated[
+        list[str] | None, Query(description="Repetir para varias; omitir para todas")
+    ] = None,
     time_range: Annotated[str, Query(alias="range", description="24h, 7d, 30d, 1y o 2y")] = "24h",
 ) -> SeriesOut:
     """Gráfico histórico (C-03): promedio, mínimo y máximo por intervalo. Los periodos sin datos
@@ -71,13 +106,26 @@ def series(
     result = service.series(station, sensor, variable, time_range)
     info = service.variable_info(variable)
     return SeriesOut(
-        sensor=sensor, variable=variable, variable_name=info[0] if info else None, unit=info[1] if info else None,
-        range=time_range, interval_seconds=service.bucket_seconds(time_range),
+        sensor=sensor,
+        variable=variable,
+        variable_name=info[0] if info else None,
+        unit=info[1] if info else None,
+        range=time_range,
+        interval_seconds=service.bucket_seconds(time_range),
         series=[
             StationSeriesOut(
-                station_code=s.code, station_name=s.name,
-                points=[SeriesPointOut(time=p.time, average=p.average, minimum=p.minimum, maximum=p.maximum,
-                                       count=p.count) for p in s.points],
+                station_code=s.code,
+                station_name=s.name,
+                points=[
+                    SeriesPointOut(
+                        time=p.time,
+                        average=p.average,
+                        minimum=p.minimum,
+                        maximum=p.maximum,
+                        count=p.count,
+                    )
+                    for p in s.points
+                ],
             )
             for s in result
         ],
@@ -94,8 +142,16 @@ def readings(
 ) -> list[ReadingOut]:
     """Tabla de últimos registros (C-04), de la más reciente a la más antigua."""
     return [
-        ReadingOut(time=r.time, station_code=r.station_code, station_name=r.station_name, sensor=r.sensor,
-                   variable=r.variable, variable_name=r.variable_name, unit=r.unit, value=r.value,
-                   corrected=r.corrected)
+        ReadingOut(
+            time=r.time,
+            station_code=r.station_code,
+            station_name=r.station_name,
+            sensor=r.sensor,
+            variable=r.variable,
+            variable_name=r.variable_name,
+            unit=r.unit,
+            value=r.value,
+            corrected=r.corrected,
+        )
         for r in service.readings(limit, station, sensor, variable)
     ]

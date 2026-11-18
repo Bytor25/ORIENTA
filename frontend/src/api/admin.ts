@@ -13,7 +13,12 @@ export class AdminApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
@@ -38,20 +43,33 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
   if (!response.ok) {
     const fields = (data?.errors?.fields ?? {}) as Record<string, string>;
     const detail = Array.isArray(data?.detail) ? "Hay datos no válidos" : data?.detail;
-    throw new AdminApiError(detail ?? "No fue posible completar la acción", response.status, fields);
+    throw new AdminApiError(
+      detail ?? "No fue posible completar la acción",
+      response.status,
+      fields,
+    );
   }
   return data as T;
 }
 
-export const adminGet = <T,>(path: string, signal?: AbortSignal) => request<T>("GET", path, undefined, signal);
-export const adminSend = <T,>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown) =>
-  request<T>(method, path, body ?? {});
+export const adminGet = <T>(path: string, signal?: AbortSignal) =>
+  request<T>("GET", path, undefined, signal);
+export const adminSend = <T>(
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+) => request<T>(method, path, body ?? {});
 
 // -- tipos ------------------------------------------------------------------------------------
 
-export interface Admin { name: string; email: string; role?: string }
+export interface Admin {
+  name: string;
+  email: string;
+  role?: string;
+}
 
-export type AdminStationState = "NoData" | "Active" | "Warning" | "Error" | "Inactive" | "Hidden" | "Deleted";
+export type AdminStationState =
+  "NoData" | "Active" | "Warning" | "Error" | "Inactive" | "Hidden" | "Deleted";
 
 export interface AdminStation {
   id: number;
@@ -70,8 +88,16 @@ export interface AdminStation {
   last_message_at: string | null;
 }
 
-export interface Credentials { username: string; password: string; topic: string; broker_synced: boolean }
-export interface CreatedStation { station: AdminStation; credentials: Credentials }
+export interface Credentials {
+  username: string;
+  password: string;
+  topic: string;
+  broker_synced: boolean;
+}
+export interface CreatedStation {
+  station: AdminStation;
+  credentials: Credentials;
+}
 
 export interface DeletedStation {
   id: number;
@@ -83,7 +109,11 @@ export interface DeletedStation {
   reason: string | null;
 }
 
-export interface Place { latitude: number; longitude: number; address: string }
+export interface Place {
+  latitude: number;
+  longitude: number;
+  address: string;
+}
 
 export interface AdminAlert {
   id: number;
@@ -100,19 +130,39 @@ export interface AdminAlert {
 }
 
 export interface VariableInfo {
-  key: string; name: string; symbol: string; unit: string; minimum: number | null; maximum: number | null;
+  key: string;
+  name: string;
+  symbol: string;
+  unit: string;
+  minimum: number | null;
+  maximum: number | null;
 }
 export interface SensorInfo {
-  key: string; short_name: string; manufacturer: string | null; model: string; datasheet_url: string | null;
-  active: boolean; variables: VariableInfo[]; station_count: number;
+  key: string;
+  short_name: string;
+  manufacturer: string | null;
+  model: string;
+  datasheet_url: string | null;
+  active: boolean;
+  variables: VariableInfo[];
+  station_count: number;
 }
 
 export interface FormatInfo {
-  id: number; name: string; description: string | null; version: number;
-  definition: Record<string, unknown>; stations: string[]; created_at: string;
+  id: number;
+  name: string;
+  description: string | null;
+  version: number;
+  definition: Record<string, unknown>;
+  stations: string[];
+  created_at: string;
 }
 export interface FormatVersion {
-  number: number; valid_from: string; created_by: string | null; active: boolean; definition: Record<string, unknown>;
+  number: number;
+  valid_from: string;
+  created_by: string | null;
+  active: boolean;
+  definition: Record<string, unknown>;
 }
 export interface FormatTestResult {
   valid_definition: boolean;
@@ -120,8 +170,11 @@ export interface FormatTestResult {
   sample_error: string | null;
   station: { value: string | null; found: boolean; matches_station: boolean | null } | null;
   timestamp: {
-    raw: string | null; readable: boolean; instant: string | null;
-    contract_format: boolean; within_tolerance_of_now: boolean;
+    raw: string | null;
+    readable: boolean;
+    instant: string | null;
+    contract_format: boolean;
+    within_tolerance_of_now: boolean;
   } | null;
   recognized: { sensor: string; variable: string; value: number }[];
   missing: { sensor: string; variable: string; path: string }[];
@@ -129,7 +182,12 @@ export interface FormatTestResult {
   unassigned: unknown[];
 }
 
-export interface AlertList { items: AdminAlert[]; total: number; limit: number; offset: number }
+export interface AlertList {
+  items: AdminAlert[];
+  total: number;
+  limit: number;
+  offset: number;
+}
 export interface AlertDetail extends AdminAlert {
   evidence_table: Record<string, unknown>[] | null;
   extra: Record<string, unknown> | null;

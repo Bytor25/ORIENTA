@@ -18,7 +18,12 @@ export function passwordIsValid(password: string, confirm: string) {
 
 /** Formulario de contraseña nueva (C-07): contraseña, confirmación y requisitos que se van cumpliendo. */
 export function NewPasswordFields({
-  password, confirm, onPassword, onConfirm, error, label = "Contraseña nueva",
+  password,
+  confirm,
+  onPassword,
+  onConfirm,
+  error,
+  label = "Contraseña nueva",
 }: {
   password: string;
   confirm: string;
@@ -30,18 +35,38 @@ export function NewPasswordFields({
   return (
     <div className="space-y-3">
       <Field label={label} error={error}>
-        <input className={inputClass} type="password" autoComplete="new-password" value={password}
-          onChange={(e) => onPassword(e.target.value)} />
+        <input
+          className={inputClass}
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => onPassword(e.target.value)}
+        />
       </Field>
-      <Field label="Confirmar contraseña" error={confirm && confirm !== password ? "No coincide" : undefined}>
-        <input className={inputClass} type="password" autoComplete="new-password" value={confirm}
-          onChange={(e) => onConfirm(e.target.value)} />
+      <Field
+        label="Confirmar contraseña"
+        error={confirm && confirm !== password ? "No coincide" : undefined}
+      >
+        <input
+          className={inputClass}
+          type="password"
+          autoComplete="new-password"
+          value={confirm}
+          onChange={(e) => onConfirm(e.target.value)}
+        />
       </Field>
       <ul className="space-y-1 text-xs" aria-label="Requisitos de la contraseña">
         {REQUIREMENTS.map((r) => {
           const ok = r.test(password);
           return (
-            <li key={r.label} className={ok ? "flex items-center gap-2 text-emerald-700" : "flex items-center gap-2 text-slate-400"}>
+            <li
+              key={r.label}
+              className={
+                ok
+                  ? "flex items-center gap-2 text-emerald-700"
+                  : "flex items-center gap-2 text-slate-400"
+              }
+            >
               {ok ? <Check size={13} aria-hidden /> : <Circle size={13} aria-hidden />}
               {r.label}
               <span className="sr-only">{ok ? " (cumplido)" : " (pendiente)"}</span>

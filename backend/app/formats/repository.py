@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import sqlalchemy as sa
@@ -16,13 +16,13 @@ from app.ingestion.models import StationState
 
 
 def _utc(moment: datetime) -> datetime:
-    return moment.astimezone(timezone.utc) if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _aware(moment: datetime | None) -> datetime | None:
     if moment is None:
         return None
-    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,9 @@ class SqlFormatRepository:
 
     def name_taken(self, name: str, except_id: int | None = None) -> bool:
         with self._engine.connect() as conn:
-            query = sa.select(t.formato_mensaje.c.id).where(sa.func.lower(t.formato_mensaje.c.nombre) == name.strip().lower())
+            query = sa.select(t.formato_mensaje.c.id).where(
+                sa.func.lower(t.formato_mensaje.c.nombre) == name.strip().lower()
+            )
             if except_id is not None:
                 query = query.where(t.formato_mensaje.c.id != except_id)
             return conn.execute(query).first() is not None
@@ -62,12 +64,17 @@ class SqlFormatRepository:
     def _records(self, conn: sa.Connection, format_id: int | None = None) -> list[FormatRecord]:
         query = (
             sa.select(
-                t.formato_mensaje, t.formato_version.c.numero, t.formato_version.c.definicion,
+                t.formato_mensaje,
+                t.formato_version.c.numero,
+                t.formato_version.c.definicion,
             )
             .select_from(
                 t.formato_mensaje.join(
                     t.formato_version,
-                    sa.and_(t.formato_version.c.formato_id == t.formato_mensaje.c.id, t.formato_version.c.activa.is_(True)),
+                    sa.and_(
+                        t.formato_version.c.formato_id == t.formato_mensaje.c.id,
+                        t.formato_version.c.activa.is_(True),
+                    ),
                 )
             )
             .order_by(t.formato_mensaje.c.id)
@@ -88,8 +95,14 @@ class SqlFormatRepository:
                 stations[fid].append(code)
         return [
             FormatRecord(
-                id=r.id, name=r.nombre, description=r.descripcion, created_at=_aware(r.creado_en),
-                created_by=r.creado_por, version=r.numero, definition=r.definicion, stations=tuple(stations[r.id]),
+                id=r.id,
+                name=r.nombre,
+                description=r.descripcion,
+                created_at=_aware(r.creado_en),
+                created_by=r.creado_por,
+                version=r.numero,
+                definition=r.definicion,
+                stations=tuple(stations[r.id]),
             )
             for r in rows
         ]
@@ -106,7 +119,9 @@ class SqlFormatRepository:
     def versions(self, format_id: int) -> list[VersionRecord]:
         with self._engine.connect() as conn:
             return [
-                VersionRecord(r.numero, _aware(r.vigente_desde), r.creado_por, bool(r.activa), r.definicion)
+                VersionRecord(
+                    r.numero, _aware(r.vigente_desde), r.creado_por, bool(r.activa), r.definicion
+                )
                 for r in conn.execute(
                     sa.select(t.formato_version)
                     .where(t.formato_version.c.formato_id == format_id)
@@ -116,41 +131,72 @@ class SqlFormatRepository:
 
     # -- escritura -------------------------------------------------------------------------
 
-    def create(self, name: str, description: str | None, definition: dict, admin_id: uuid.UUID, now: datetime) -> int:
+    def create(
+        self,
+        name: str,
+        description: str | None,
+        definition: dict,
+        admin_id: uuid.UUID,
+        now: datetime,
+    ) -> int:
         try:
             with self._engine.begin() as conn:
                 format_id = conn.execute(
                     sa.insert(t.formato_mensaje).values(
-                        nombre=name, descripcion=description, creado_en=_utc(now), creado_por=admin_id
+                        nombre=name,
+                        descripcion=description,
+                        creado_en=_utc(now),
+                        creado_por=admin_id,
                     )
                 ).inserted_primary_key[0]
                 conn.execute(
                     sa.insert(t.formato_version).values(
-                        formato_id=format_id, numero=1, definicion=definition, vigente_desde=_utc(now),
-                        creado_por=admin_id, activa=True,
+                        formato_id=format_id,
+                        numero=1,
+                        definicion=definition,
+                        vigente_desde=_utc(now),
+                        creado_por=admin_id,
+                        activa=True,
                     )
                 )
         except IntegrityError as exc:
             raise ResourceConflictError("Ya existe un formato con ese nombre") from exc
         return format_id
 
-    def add_version(self, format_id: int, definition: dict, admin_id: uuid.UUID, now: datetime) -> int:
+    def add_version(
+        self, format_id: int, definition: dict, admin_id: uuid.UUID, now: datetime
+    ) -> int:
         """Crea la versión siguiente y la deja vigente; las anteriores no se modifican."""
         with self._engine.begin() as conn:
-            last = conn.execute(
-                sa.select(sa.func.max(t.formato_version.c.numero)).where(t.formato_version.c.formato_id == format_id)
-            ).scalar() or 0
+            last = (
+                conn.execute(
+                    sa.select(sa.func.max(t.formato_version.c.numero)).where(
+                        t.formato_version.c.formato_id == format_id
+                    )
+                ).scalar()
+                or 0
+            )
             conn.execute(
-                sa.update(t.formato_version).where(t.formato_version.c.formato_id == format_id).values(activa=False)
+                sa.update(t.formato_version)
+                .where(t.formato_version.c.formato_id == format_id)
+                .values(activa=False)
             )
             conn.execute(
                 sa.insert(t.formato_version).values(
-                    formato_id=format_id, numero=last + 1, definicion=definition, vigente_desde=_utc(now),
-                    creado_por=admin_id, activa=True,
+                    formato_id=format_id,
+                    numero=last + 1,
+                    definicion=definition,
+                    vigente_desde=_utc(now),
+                    creado_por=admin_id,
+                    activa=True,
                 )
             )
         return last + 1
 
     def set_station_format(self, station_id: int, format_id: int | None) -> None:
         with self._engine.begin() as conn:
-            conn.execute(sa.update(t.estacion).where(t.estacion.c.id == station_id).values(formato_id=format_id))
+            conn.execute(
+                sa.update(t.estacion)
+                .where(t.estacion.c.id == station_id)
+                .values(formato_id=format_id)
+            )

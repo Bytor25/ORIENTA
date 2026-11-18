@@ -12,9 +12,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Callable
+from datetime import UTC, datetime
+from typing import Any
 
 from app.alerts.repository import AlertFilters, AlertRecord, SqlAlertRepository
 from app.auth.service import AdminPrincipal
@@ -43,7 +44,7 @@ class AlertService:
     def __init__(
         self,
         repository: SqlAlertRepository,
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._repo = repository
         self._now = now_fn
@@ -53,9 +54,13 @@ class AlertService:
     ) -> AlertPage:
         bad = [s for s in filters.states if s not in STATES]
         if bad:
-            raise InvalidValidationError("Estado de alerta no válido", {"fields": {"state": f"use {', '.join(STATES)}"}})
+            raise InvalidValidationError(
+                "Estado de alerta no válido", {"fields": {"state": f"use {', '.join(STATES)}"}}
+            )
         if filters.date_from and filters.date_to and filters.date_from > filters.date_to:
-            raise InvalidValidationError("El rango de fechas no es válido", {"fields": {"from": "debe ser anterior a 'to'"}})
+            raise InvalidValidationError(
+                "El rango de fechas no es válido", {"fields": {"from": "debe ser anterior a 'to'"}}
+            )
         limit = max(1, min(limit, MAX_PAGE))
         items, total = self._repo.list_alerts(admin.id, filters, limit, max(0, offset))
         return AlertPage(items, total, limit, max(0, offset))
@@ -78,7 +83,7 @@ class AlertService:
             raise ResourceNotFoundError("Alerta no encontrada")
         self._repo.mark_seen(alert_id, admin.id, self._now())  # RF-161
         record = self._repo.get(alert_id, admin.id)
-        assert record is not None
+        assert record is not None  # noqa: S101
         evidence = record.evidence or {}
         if record.state in ("Warning", "Critical"):
             table = list(evidence.get("readings", []))

@@ -21,12 +21,16 @@ function summary(station: PublicStation, withLink: boolean, open: () => void) {
   const box = el("div");
   box.style.minWidth = "180px";
   box.appendChild(el("strong", station.name));
-  box.appendChild(el("div", `${station.code} · ${stationTone(station.state, station.alert_level).label}`));
+  box.appendChild(
+    el("div", `${station.code} · ${stationTone(station.state, station.alert_level).label}`),
+  );
   box.appendChild(el("div", station.address ?? "Sin dirección registrada"));
   const list = el("ul");
   list.style.margin = "6px 0 0";
   list.style.paddingLeft = "16px";
-  station.sensors.forEach((s) => list.appendChild(el("li", `${s.name}: ${sensorStateLabels[s.state]}`)));
+  station.sensors.forEach((s) =>
+    list.appendChild(el("li", `${s.name}: ${sensorStateLabels[s.state]}`)),
+  );
   box.appendChild(list);
   if (station.alerts.length) {
     box.appendChild(el("div", `En alerta: ${station.alerts.map((a) => a.variable).join(", ")}`));
@@ -88,7 +92,10 @@ export default function StationMap({ stations }: { stations: PublicStation[] }) 
       if (touch) {
         marker.bindPopup(() => summary(station, true, open));
       } else {
-        marker.bindTooltip(() => summary(station, false, open), { direction: "top", sticky: false });
+        marker.bindTooltip(() => summary(station, false, open), {
+          direction: "top",
+          sticky: false,
+        });
         marker.on("click", open);
       }
       marker.getElement?.()?.setAttribute("aria-label", `${station.name}: ${tone.label}`);

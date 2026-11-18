@@ -8,6 +8,7 @@ F2.6: ``alerta`` guarda sensor y variable (alertas por umbral); ``alerta_vista``
 marca de vista individual; ``umbral`` y ``configuracion`` son lo mínimo de V-15 que
 necesitan las alertas y el monitor de desconexión.
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -22,7 +23,12 @@ def upgrade() -> None:
     op.add_column("alerta", sa.Column("variable_id", sa.SmallInteger, nullable=True))
     op.create_table(
         "alerta_vista",
-        sa.Column("alerta_id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), sa.ForeignKey("alerta.id"), primary_key=True),
+        sa.Column(
+            "alerta_id",
+            sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+            sa.ForeignKey("alerta.id"),
+            primary_key=True,
+        ),
         sa.Column("administrador_id", sa.Uuid, primary_key=True),
         sa.Column("vista_en", sa.DateTime(timezone=True), nullable=False),
     )

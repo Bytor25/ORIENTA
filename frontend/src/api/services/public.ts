@@ -19,12 +19,10 @@ function query(params: Record<string, string | number | string[] | undefined>) {
 }
 
 export const publicApi = {
-  stations: (signal?: AbortSignal) =>
-    apiGet<PublicStation[]>("/public/stations", signal),
+  stations: (signal?: AbortSignal) => apiGet<PublicStation[]>("/public/stations", signal),
   station: (code: string, signal?: AbortSignal) =>
     apiGet<PublicStation>(`/public/stations/${encodeURIComponent(code)}`, signal),
-  catalog: (signal?: AbortSignal) =>
-    apiGet<CatalogSensor[]>("/public/catalog", signal),
+  catalog: (signal?: AbortSignal) => apiGet<CatalogSensor[]>("/public/catalog", signal),
   refreshSeconds: (signal?: AbortSignal) =>
     apiGet<{ update_interval_seconds: number }>("/config/refresh", signal),
   series: (

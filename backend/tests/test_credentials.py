@@ -21,7 +21,6 @@ from app.stations.dynsec import (
     role_name,
 )
 from app.stations.models import NewStation
-
 from conftest import ADMIN_PASSWORD
 
 LAT, LON = 6.1552, -75.3738
@@ -61,7 +60,9 @@ def test_a_wrong_or_empty_password_does_not_regenerate(station_service, admin, b
     assert ("regenerate", s.code) not in broker.calls
 
 
-def test_regeneration_raises_an_informative_alert_with_the_administrator(station_service, admin, db_engine):
+def test_regeneration_raises_an_informative_alert_with_the_administrator(
+    station_service, admin, db_engine
+):
     s = station_service.create(admin, new_station()).station
     station_service.regenerate_credentials(admin, s.id, ADMIN_PASSWORD)
     with db_engine.connect() as conn:
@@ -76,7 +77,9 @@ def test_the_regenerated_password_is_not_stored(station_service, admin, db_engin
     new = station_service.regenerate_credentials(admin, s.id, ADMIN_PASSWORD)
     with db_engine.connect() as conn:
         row = conn.execute(sa.select(t.credencial_estacion)).one()
-        everything = " ".join(str(v) for r in conn.execute(sa.text("SELECT * FROM credencial_estacion")) for v in r)
+        everything = " ".join(
+            str(v) for r in conn.execute(sa.text("SELECT * FROM credencial_estacion")) for v in r
+        )
     assert row.regenerada_en is not None
     assert new.password not in everything
 
@@ -127,7 +130,13 @@ class RecordingTransport:
 
     def send(self, commands):
         self.sent.append(commands)
-        return [{"command": c["command"], **({"error": self.errors[c["command"]]} if c["command"] in self.errors else {})} for c in commands]
+        return [
+            {
+                "command": c["command"],
+                **({"error": self.errors[c["command"]]} if c["command"] in self.errors else {}),
+            }
+            for c in commands
+        ]
 
     @property
     def names(self):
@@ -139,7 +148,13 @@ def test_creating_credentials_installs_a_role_that_only_publishes_in_its_own_top
     creds = DynsecBrokerAdmin(transport).create_credentials("est-007")
     assert creds.broker_synced is True and creds.username == "est-007"
     batch = transport.sent[0]
-    assert [c["command"] for c in batch] == ["createRole", "addRoleACL", "addRoleACL", "createClient", "addClientRole"]
+    assert [c["command"] for c in batch] == [
+        "createRole",
+        "addRoleACL",
+        "addRoleACL",
+        "createClient",
+        "addClientRole",
+    ]
     acls = [c for c in batch if c["command"] == "addRoleACL"]
     assert {a["topic"] for a in acls} == {
         "idi-fr-05/v1/stations/est-007/readings",
@@ -156,7 +171,9 @@ def test_creating_credentials_installs_a_role_that_only_publishes_in_its_own_top
 def test_the_acl_type_is_configurable_for_other_mosquitto_versions():
     transport = RecordingTransport()
     DynsecBrokerAdmin(transport, publish_acl="publishClientToBroker").create_credentials("est-007")
-    assert {c["acltype"] for c in transport.sent[0] if c["command"] == "addRoleACL"} == {"publishClientToBroker"}
+    assert {c["acltype"] for c in transport.sent[0] if c["command"] == "addRoleACL"} == {
+        "publishClientToBroker"
+    }
 
 
 def test_each_station_gets_a_distinct_strong_password():
@@ -191,14 +208,18 @@ def test_suspend_disables_the_client_and_resume_enables_it():
 
 
 def test_revoke_deletes_client_and_role_and_tolerates_missing_ones():
-    transport = RecordingTransport(errors={"deleteClient": "Client not found", "deleteRole": "Role not found"})
+    transport = RecordingTransport(
+        errors={"deleteClient": "Client not found", "deleteRole": "Role not found"}
+    )
     DynsecBrokerAdmin(transport).revoke("est-001")  # no lanza: ya no existían
     assert transport.names == [["deleteClient"], ["deleteRole"]]
 
 
 def test_a_broker_error_on_suspend_is_reported():
     with pytest.raises(ExternalServiceError):
-        DynsecBrokerAdmin(RecordingTransport(errors={"disableClient": "Client not found"})).suspend("est-001")
+        DynsecBrokerAdmin(RecordingTransport(errors={"disableClient": "Client not found"})).suspend(
+            "est-001"
+        )
 
 
 def test_an_incomplete_response_is_an_error():
@@ -250,13 +271,17 @@ class FakeMqtt:
             return
         commands = json.loads(payload)["commands"]
         responses = [
-            {"command": c["command"], "correlationData": c["correlationData"],
-             **({"error": self.error} if self.error else {})}
+            {
+                "command": c["command"],
+                "correlationData": c["correlationData"],
+                **({"error": self.error} if self.error else {}),
+            }
             for c in commands
         ]
         answer = json.dumps({"responses": responses}).encode()
         threading.Thread(
-            target=self.on_message, args=(self, None, SimpleNamespace(topic=RESPONSE_TOPIC, payload=answer))
+            target=self.on_message,
+            args=(self, None, SimpleNamespace(topic=RESPONSE_TOPIC, payload=answer)),
         ).start()
 
 
@@ -267,7 +292,15 @@ def make_transport(**kwargs):
         holder["client"] = FakeMqtt(client_id, **kwargs.pop("fake", {}))
         return holder["client"]
 
-    transport = MqttDynsecTransport("broker.ejemplo", 8883, "admin-dynsec", "s3creto", ca_file="/ca.pem", timeout=1.0, client_factory=factory)
+    transport = MqttDynsecTransport(
+        "broker.ejemplo",
+        8883,
+        "admin-dynsec",
+        "s3creto",
+        ca_file="/ca.pem",
+        timeout=1.0,
+        client_factory=factory,
+    )
     return transport, holder
 
 
@@ -284,7 +317,12 @@ def test_the_transport_connects_with_tls_and_credentials_and_listens_for_respons
 
 def test_the_transport_matches_the_response_by_correlation_data():
     transport, _ = make_transport()
-    responses = transport.send([{"command": "disableClient", "username": "est-001"}, {"command": "enableClient", "username": "est-001"}])
+    responses = transport.send(
+        [
+            {"command": "disableClient", "username": "est-001"},
+            {"command": "enableClient", "username": "est-001"},
+        ]
+    )
     assert [r["command"] for r in responses] == ["disableClient", "enableClient"]
 
 
@@ -306,7 +344,9 @@ def test_the_transport_fails_clearly_when_it_cannot_connect():
         def loop_start(self):
             pass
 
-    transport = MqttDynsecTransport("x", 1, "", "", use_tls=False, timeout=0.2, client_factory=lambda cid: NeverConnects(cid))
+    transport = MqttDynsecTransport(
+        "x", 1, "", "", use_tls=False, timeout=0.2, client_factory=lambda cid: NeverConnects(cid)
+    )
     with pytest.raises(ExternalServiceError) as error:
         transport.send([{"command": "disableClient", "username": "est-001"}])
     assert "conexión" in error.value.message

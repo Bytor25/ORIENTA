@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timezone
-from typing import Callable, Mapping
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 
 import sqlalchemy as sa
 from sqlalchemy.pool import StaticPool
@@ -36,9 +36,9 @@ LOGGER = logging.getLogger(__name__)
 def normalize_url(url: str) -> str:
     """Acepta ``postgresql://`` y lo lleva al controlador psycopg 3."""
     if url.startswith("postgresql://"):
-        return "postgresql+psycopg://" + url[len("postgresql://"):]
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
     if url.startswith("postgres://"):
-        return "postgresql+psycopg://" + url[len("postgres://"):]
+        return "postgresql+psycopg://" + url[len("postgres://") :]
     return url
 
 
@@ -52,21 +52,21 @@ def create_engine_from_url(url: str) -> sa.Engine:
 
 
 def _utc(moment: datetime) -> datetime:
-    return moment.astimezone(timezone.utc) if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _aware(moment: datetime | None) -> datetime | None:
     """SQLite devuelve fechas sin zona horaria; todas se guardan en UTC."""
     if moment is None:
         return None
-    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 class SqlStore:
     def __init__(
         self,
         engine: sa.Engine,
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._engine = engine
         self._now = now_fn
@@ -91,27 +91,39 @@ class SqlStore:
         with self._lock:
             if not self._variable_ids or not self._sensor_ids:
                 self._variable_ids = {
-                    r.clave: r.id for r in conn.execute(sa.select(t.variable.c.id, t.variable.c.clave))
+                    r.clave: r.id
+                    for r in conn.execute(sa.select(t.variable.c.id, t.variable.c.clave))
                 }
                 self._sensor_ids = {
                     r.clave: r.id
-                    for r in conn.execute(sa.select(t.sensor_catalogo.c.id, t.sensor_catalogo.c.clave))
+                    for r in conn.execute(
+                        sa.select(t.sensor_catalogo.c.id, t.sensor_catalogo.c.clave)
+                    )
                 }
             return self._variable_ids, self._sensor_ids
 
     # -- StationDirectory -----------------------------------------------------
 
-    def _assigned(self, conn: sa.Connection, station_ids: list[int]) -> dict[int, dict[str, set[str]]]:
+    def _assigned(
+        self, conn: sa.Connection, station_ids: list[int]
+    ) -> dict[int, dict[str, set[str]]]:
         if not station_ids:
             return {}
         rows = conn.execute(
-            sa.select(t.estacion_sensor.c.estacion_id, t.sensor_catalogo.c.clave, t.variable.c.clave)
+            sa.select(
+                t.estacion_sensor.c.estacion_id, t.sensor_catalogo.c.clave, t.variable.c.clave
+            )
             .select_from(
-                t.estacion_sensor.join(t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id)
+                t.estacion_sensor.join(
+                    t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id
+                )
                 .join(t.sensor_variable, t.sensor_variable.c.sensor_id == t.sensor_catalogo.c.id)
                 .join(t.variable, t.variable.c.id == t.sensor_variable.c.variable_id)
             )
-            .where(t.estacion_sensor.c.estacion_id.in_(station_ids), t.estacion_sensor.c.retirado_en.is_(None))
+            .where(
+                t.estacion_sensor.c.estacion_id.in_(station_ids),
+                t.estacion_sensor.c.retirado_en.is_(None),
+            )
         )
         result: dict[int, dict[str, set[str]]] = {sid: {} for sid in station_ids}
         for station_id, sensor, variable in rows:
@@ -119,15 +131,25 @@ class SqlStore:
         # Un sensor asignado sin variables en el catálogo igual cuenta como asignado.
         for sid, sensor in conn.execute(
             sa.select(t.estacion_sensor.c.estacion_id, t.sensor_catalogo.c.clave)
-            .select_from(t.estacion_sensor.join(t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id))
-            .where(t.estacion_sensor.c.estacion_id.in_(station_ids), t.estacion_sensor.c.retirado_en.is_(None))
+            .select_from(
+                t.estacion_sensor.join(
+                    t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id
+                )
+            )
+            .where(
+                t.estacion_sensor.c.estacion_id.in_(station_ids),
+                t.estacion_sensor.c.retirado_en.is_(None),
+            )
         ):
             result[sid].setdefault(sensor, set())
         return result
 
     def _stations(self, conn: sa.Connection, where=None) -> list[StationInfo]:
         query = sa.select(
-            t.estacion.c.id, t.estacion.c.codigo, t.estacion.c.estado, t.estacion.c.ultimo_mensaje_en,
+            t.estacion.c.id,
+            t.estacion.c.codigo,
+            t.estacion.c.estado,
+            t.estacion.c.ultimo_mensaje_en,
             t.estacion.c.formato_id,
         )
         if where is not None:
@@ -149,7 +171,9 @@ class SqlStore:
         ]
 
     @staticmethod
-    def _formats(conn: sa.Connection, format_ids: set[int]) -> dict[int, tuple[FormatDefinition, str]]:
+    def _formats(
+        conn: sa.Connection, format_ids: set[int]
+    ) -> dict[int, tuple[FormatDefinition, str]]:
         """Versión vigente de cada formato en uso. Una definición guardada que ya no se pueda
         leer se registra y se ignora (la estación vuelve al formato base y sus mensajes se
         rechazarán, en lugar de interpretarse mal)."""
@@ -157,9 +181,13 @@ class SqlStore:
             return {}
         found: dict[int, tuple[FormatDefinition, str]] = {}
         for row in conn.execute(
-            sa.select(t.formato_mensaje.c.id, t.formato_mensaje.c.nombre, t.formato_version.c.definicion)
+            sa.select(
+                t.formato_mensaje.c.id, t.formato_mensaje.c.nombre, t.formato_version.c.definicion
+            )
             .select_from(
-                t.formato_mensaje.join(t.formato_version, t.formato_version.c.formato_id == t.formato_mensaje.c.id)
+                t.formato_mensaje.join(
+                    t.formato_version, t.formato_version.c.formato_id == t.formato_mensaje.c.id
+                )
             )
             .where(t.formato_mensaje.c.id.in_(format_ids), t.formato_version.c.activa.is_(True))
         ):
@@ -184,27 +212,38 @@ class SqlStore:
         with self._engine.connect() as conn:
             rows = conn.execute(
                 sa.select(
-                    t.variable.c.clave, t.variable.c.minimo_fisico, t.variable.c.maximo_fisico,
+                    t.variable.c.clave,
+                    t.variable.c.minimo_fisico,
+                    t.variable.c.maximo_fisico,
                     t.variable.c.valor_centinela,
                 )
             ).all()
             limits: dict[str | tuple[str, str], VariableLimits] = {
                 r.clave: VariableLimits(
-                    r.minimo_fisico, r.maximo_fisico,
+                    r.minimo_fisico,
+                    r.maximo_fisico,
                     frozenset() if r.valor_centinela is None else frozenset({r.valor_centinela}),
                 )
                 for r in rows
             }
             for r in conn.execute(
                 sa.select(
-                    t.sensor_catalogo.c.clave.label("sensor"), t.variable.c.clave.label("variable"),
-                    t.sensor_variable.c.minimo_fisico.label("lo"), t.sensor_variable.c.maximo_fisico.label("hi"),
+                    t.sensor_catalogo.c.clave.label("sensor"),
+                    t.variable.c.clave.label("variable"),
+                    t.sensor_variable.c.minimo_fisico.label("lo"),
+                    t.sensor_variable.c.maximo_fisico.label("hi"),
                 )
                 .select_from(
-                    t.sensor_variable.join(t.sensor_catalogo, t.sensor_catalogo.c.id == t.sensor_variable.c.sensor_id)
-                    .join(t.variable, t.variable.c.id == t.sensor_variable.c.variable_id)
+                    t.sensor_variable.join(
+                        t.sensor_catalogo, t.sensor_catalogo.c.id == t.sensor_variable.c.sensor_id
+                    ).join(t.variable, t.variable.c.id == t.sensor_variable.c.variable_id)
                 )
-                .where(sa.or_(t.sensor_variable.c.minimo_fisico.is_not(None), t.sensor_variable.c.maximo_fisico.is_not(None)))
+                .where(
+                    sa.or_(
+                        t.sensor_variable.c.minimo_fisico.is_not(None),
+                        t.sensor_variable.c.maximo_fisico.is_not(None),
+                    )
+                )
             ):
                 base = limits.get(r.variable, VariableLimits())
                 limits[(r.sensor, r.variable)] = VariableLimits(
@@ -218,9 +257,16 @@ class SqlStore:
         """Umbral global de cada variable, sobrescrito por el de la estación si existe (PA-24)."""
         with self._engine.connect() as conn:
             rows = conn.execute(
-                sa.select(t.variable.c.clave, t.umbral.c.estacion_id, t.umbral.c.advertencia, t.umbral.c.critico)
+                sa.select(
+                    t.variable.c.clave,
+                    t.umbral.c.estacion_id,
+                    t.umbral.c.advertencia,
+                    t.umbral.c.critico,
+                )
                 .select_from(t.umbral.join(t.variable, t.variable.c.id == t.umbral.c.variable_id))
-                .where(sa.or_(t.umbral.c.estacion_id.is_(None), t.umbral.c.estacion_id == station_id))
+                .where(
+                    sa.or_(t.umbral.c.estacion_id.is_(None), t.umbral.c.estacion_id == station_id)
+                )
             ).all()
         merged: dict[str, Threshold] = {}
         for row in sorted(rows, key=lambda r: r.estacion_id is not None):  # primero los globales
@@ -248,7 +294,9 @@ class SqlStore:
             ]
             conn.execute(self._insert_ignore(t.lectura), values)
 
-    def record_reception(self, station_id: int, received_at: datetime, corrected: bool, valid: bool) -> None:
+    def record_reception(
+        self, station_id: int, received_at: datetime, corrected: bool, valid: bool
+    ) -> None:
         with self._engine.begin() as conn:
             conn.execute(
                 self._insert_ignore(t.recepcion),
@@ -260,7 +308,9 @@ class SqlStore:
                 },
             )
 
-    def record_rejection(self, station_code, station_id, received_at, reason, fragment, topic) -> None:
+    def record_rejection(
+        self, station_code, station_id, received_at, reason, fragment, topic
+    ) -> None:
         with self._engine.begin() as conn:
             conn.execute(
                 sa.insert(t.mensaje_rechazado).values(
@@ -289,8 +339,12 @@ class SqlStore:
             if last_message_at is not None:
                 arrival = _utc(last_message_at)
                 values["ultimo_mensaje_en"] = arrival
-                values["primer_mensaje_en"] = sa.func.coalesce(t.estacion.c.primer_mensaje_en, arrival)
-            conn.execute(sa.update(t.estacion).where(t.estacion.c.id == station_id).values(**values))
+                values["primer_mensaje_en"] = sa.func.coalesce(
+                    t.estacion.c.primer_mensaje_en, arrival
+                )
+            conn.execute(
+                sa.update(t.estacion).where(t.estacion.c.id == station_id).values(**values)
+            )
             if sensor_states:
                 _, sensor_ids = self._ids(conn)
                 for sensor, sensor_state in sensor_states.items():
@@ -310,7 +364,13 @@ class SqlStore:
                     )
 
     def recent_readings(
-        self, station_id: int, sensor: str, variable: str, above: float, up_to: float | None, limit: int
+        self,
+        station_id: int,
+        sensor: str,
+        variable: str,
+        above: float,
+        up_to: float | None,
+        limit: int,
     ) -> list[tuple[datetime, float]]:
         with self._engine.connect() as conn:
             variable_ids, sensor_ids = self._ids(conn)
@@ -335,11 +395,17 @@ class SqlStore:
     @staticmethod
     def _open_filter(kind: AlertKind, station_id: int | None):
         station_clause = (
-            t.alerta.c.estacion_id.is_(None) if station_id is None else t.alerta.c.estacion_id == station_id
+            t.alerta.c.estacion_id.is_(None)
+            if station_id is None
+            else t.alerta.c.estacion_id == station_id
         )
-        return sa.and_(t.alerta.c.tipo == kind.value, station_clause, t.alerta.c.cerrada_en.is_(None))
+        return sa.and_(
+            t.alerta.c.tipo == kind.value, station_clause, t.alerta.c.cerrada_en.is_(None)
+        )
 
-    def open_episode(self, kind: AlertKind, station_id: int | None, description: str, evidence: dict) -> bool:
+    def open_episode(
+        self, kind: AlertKind, station_id: int | None, description: str, evidence: dict
+    ) -> bool:
         with self._engine.begin() as conn:
             already = conn.execute(
                 sa.select(t.alerta.c.id).where(self._open_filter(kind, station_id)).limit(1)
@@ -370,10 +436,15 @@ class SqlStore:
     def open_threshold_levels(self, station_id: int) -> Mapping[tuple[str, str], AlertLevel]:
         with self._engine.connect() as conn:
             rows = conn.execute(
-                sa.select(t.sensor_catalogo.c.clave.label("sensor"), t.variable.c.clave.label("variable"), t.alerta.c.estado)
+                sa.select(
+                    t.sensor_catalogo.c.clave.label("sensor"),
+                    t.variable.c.clave.label("variable"),
+                    t.alerta.c.estado,
+                )
                 .select_from(
-                    t.alerta.join(t.sensor_catalogo, t.sensor_catalogo.c.id == t.alerta.c.sensor_id)
-                    .join(t.variable, t.variable.c.id == t.alerta.c.variable_id)
+                    t.alerta.join(
+                        t.sensor_catalogo, t.sensor_catalogo.c.id == t.alerta.c.sensor_id
+                    ).join(t.variable, t.variable.c.id == t.alerta.c.variable_id)
                 )
                 .where(
                     t.alerta.c.estacion_id == station_id,
@@ -383,7 +454,9 @@ class SqlStore:
             ).all()
         return {(r.sensor, r.variable): AlertLevel(r.estado) for r in rows}
 
-    def sync_threshold_alert(self, station_id, sensor, variable, level, description, evidence_factory) -> bool:
+    def sync_threshold_alert(
+        self, station_id, sensor, variable, level, description, evidence_factory
+    ) -> bool:
         with self._engine.begin() as conn:
             variable_ids, sensor_ids = self._ids(conn)
             sensor_id, variable_id = sensor_ids[sensor], variable_ids[variable]
@@ -394,7 +467,9 @@ class SqlStore:
                 t.alerta.c.cerrada_en.is_(None),
                 t.alerta.c.estado.in_([AlertLevel.WARNING.value, AlertLevel.CRITICAL.value]),
             )
-            current = conn.execute(sa.select(t.alerta.c.estado).where(open_filter).limit(1)).scalar()
+            current = conn.execute(
+                sa.select(t.alerta.c.estado).where(open_filter).limit(1)
+            ).scalar()
             if current is not None and level is not None and current == level.value:
                 return False
             now = _utc(self._now())
@@ -402,25 +477,42 @@ class SqlStore:
                 conn.execute(sa.update(t.alerta).where(open_filter).values(cerrada_en=now))
             if level is None:
                 return False
-            kind = AlertKind.THRESHOLD_CRITICAL if level is AlertLevel.CRITICAL else AlertKind.THRESHOLD_WARNING
+            kind = (
+                AlertKind.THRESHOLD_CRITICAL
+                if level is AlertLevel.CRITICAL
+                else AlertKind.THRESHOLD_WARNING
+            )
             conn.execute(
                 sa.insert(t.alerta).values(
-                    tipo=kind.value, estado=level.value, estacion_id=station_id, sensor_id=sensor_id,
-                    variable_id=variable_id, abierta_en=now, descripcion=description, evidencia=evidence_factory(),
+                    tipo=kind.value,
+                    estado=level.value,
+                    estacion_id=station_id,
+                    sensor_id=sensor_id,
+                    variable_id=variable_id,
+                    abierta_en=now,
+                    descripcion=description,
+                    evidencia=evidence_factory(),
                 )
             )
             return True
 
-    def record_event(self, kind: AlertKind, station_id: int | None, admin_id, description: str) -> None:
+    def record_event(
+        self, kind: AlertKind, station_id: int | None, admin_id, description: str
+    ) -> None:
         """Alerta *Informative* de una acción de administración, con el administrador
         involucrado (RN-26). No es un episodio: se crea una por acción y queda cerrada."""
         now = _utc(self._now())
         with self._engine.begin() as conn:
             conn.execute(
                 sa.insert(t.alerta).values(
-                    tipo=kind.value, estado="Informative", estacion_id=station_id,
-                    administrador_id=admin_id, abierta_en=now, cerrada_en=now,
-                    descripcion=description, evidencia=None,
+                    tipo=kind.value,
+                    estado="Informative",
+                    estacion_id=station_id,
+                    administrador_id=admin_id,
+                    abierta_en=now,
+                    cerrada_en=now,
+                    descripcion=description,
+                    evidencia=None,
                 )
             )
 

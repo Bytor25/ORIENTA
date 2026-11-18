@@ -69,7 +69,9 @@ class FormatDefinition:
     def to_dict(self) -> dict[str, Any]:
         result: dict[str, Any] = {
             "timestamp": {"path": self.timestamp_path, "format": self.timestamp_format},
-            "values": [{"sensor": v.sensor, "variable": v.variable, "path": v.path} for v in self.values],
+            "values": [
+                {"sensor": v.sensor, "variable": v.variable, "path": v.path} for v in self.values
+            ],
         }
         if self.station_path:
             result["station"] = {"path": self.station_path}
@@ -78,7 +80,9 @@ class FormatDefinition:
         return result
 
 
-def _path(problems: dict[str, str], field: str, value: Any) -> tuple[str, tuple[Segment, ...]] | None:
+def _path(
+    problems: dict[str, str], field: str, value: Any
+) -> tuple[str, tuple[Segment, ...]] | None:
     try:
         return str(value).strip(), parse_path(value)
     except PathError as exc:
@@ -180,7 +184,11 @@ def parse_definition(raw: Any) -> FormatDefinition:
     if problems:
         raise DefinitionError(problems)
     return FormatDefinition(
-        timestamp_path=timestamp_path, timestamp_segments=timestamp_segments,
-        timestamp_format=timestamp_format, values=tuple(values), errors=tuple(errors),
-        station_path=station_path, station_segments=station_segments,
+        timestamp_path=timestamp_path,
+        timestamp_segments=timestamp_segments,
+        timestamp_format=timestamp_format,
+        values=tuple(values),
+        errors=tuple(errors),
+        station_path=station_path,
+        station_segments=station_segments,
     )

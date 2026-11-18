@@ -59,8 +59,13 @@ class StationOut(BaseModel):
     latitude: float | None
     longitude: float | None
     state: StationState
-    alert_level: str = Field(default="Ninguno", description="Nivel de alerta de sus variables: Ninguno, Warning o Critical (color del mapa)")
-    action_label: str | None = Field(description="Etiqueta del botón de estado: Deshabilitar, Habilitar o Mostrar (RF-64)")
+    alert_level: str = Field(
+        default="Ninguno",
+        description="Nivel de alerta de sus variables: Ninguno, Warning o Critical (color del mapa)",
+    )
+    action_label: str | None = Field(
+        description="Etiqueta del botón de estado: Deshabilitar, Habilitar o Mostrar (RF-64)"
+    )
     version: int
     sensors: list[str]
     created_at: datetime | None
@@ -78,7 +83,9 @@ class DeletedStationOut(BaseModel):
     name: str
     address: str | None
     deleted_at: datetime | None
-    deleted_by: AdminRefOut | None = Field(description="Quien la eliminó; el nombre es nulo si la cuenta se anonimizó")
+    deleted_by: AdminRefOut | None = Field(
+        description="Quien la eliminó; el nombre es nulo si la cuenta se anonimizó"
+    )
     reason: str | None
 
 
@@ -109,7 +116,9 @@ class CreateStationIn(BaseModel):
 
 
 class UpdateStationIn(BaseModel):
-    version: int = Field(description="Versión que el administrador estaba viendo (control de edición simultánea)")
+    version: int = Field(
+        description="Versión que el administrador estaba viendo (control de edición simultánea)"
+    )
     name: str | None = None
     description: str | None = None
     address: str | None = None
@@ -183,7 +192,9 @@ class SensorUpdateIn(BaseModel):
     manufacturer: str | None = None
     datasheet_url: str | None = None
     active: bool | None = None
-    variables: list[VariableIn] = Field(default_factory=list, description="Agrega variables o actualiza su rango")
+    variables: list[VariableIn] = Field(
+        default_factory=list, description="Agrega variables o actualiza su rango"
+    )
     remove_variables: list[str] = Field(default_factory=list)
 
 
@@ -204,7 +215,9 @@ class AssignSensorsIn(BaseModel):
 class FormatCreateIn(BaseModel):
     name: str = ""
     description: str | None = None
-    definition: dict[str, Any] = Field(default_factory=dict, description="Ver app.formats.definition")
+    definition: dict[str, Any] = Field(
+        default_factory=dict, description="Ver app.formats.definition"
+    )
 
 
 class FormatVersionIn(BaseModel):
@@ -231,13 +244,17 @@ class FormatVersionOut(BaseModel):
 
 class FormatTestIn(BaseModel):
     sample: str | dict[str, Any] = Field(description="Mensaje de ejemplo: texto JSON u objeto")
-    definition: dict[str, Any] | None = Field(default=None, description="Formato a probar sin guardarlo")
+    definition: dict[str, Any] | None = Field(
+        default=None, description="Formato a probar sin guardarlo"
+    )
     format_id: int | None = Field(default=None, description="O el de un formato ya guardado")
     station_code: str | None = None
 
 
 class AssignFormatIn(BaseModel):
-    format_id: int | None = Field(default=None, description="null = volver al formato base del contrato")
+    format_id: int | None = Field(
+        default=None, description="null = volver al formato base del contrato"
+    )
 
 
 # -- alertas (V-16, V-17) -------------------------------------------------------------------------
@@ -252,7 +269,9 @@ class StationRef(BaseModel):
 
 class AdminRef(BaseModel):
     id: UUID
-    name: str | None = Field(description="None si la cuenta se anonimizó: la vista muestra 'Usuario no disponible'")
+    name: str | None = Field(
+        description="None si la cuenta se anonimizó: la vista muestra 'Usuario no disponible'"
+    )
 
 
 class AlertOut(BaseModel):

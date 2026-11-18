@@ -12,6 +12,7 @@ Las columnas ``creada_por``, ``eliminada_por`` y ``administrador_id`` no llevan
 clave foránea: el identificador del administrador se conserva aunque su cuenta
 se anonimice (``RN-20``).
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -32,11 +33,15 @@ def upgrade() -> None:
         sa.Column("hash_contrasena", sa.Text, nullable=False),
         sa.Column("hash_contrasena_anterior", sa.Text, nullable=True),
         sa.Column("estado", sa.String(16), nullable=False, server_default="New"),
-        sa.Column("creado_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "creado_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.Column("activado_en", sa.DateTime(timezone=True), nullable=True),
         sa.Column("eliminado_en", sa.DateTime(timezone=True), nullable=True),
         sa.Column("eliminado_por", sa.Uuid, nullable=True),
-        sa.CheckConstraint("estado IN ('" + "','".join(ADMIN_STATES) + "')", name="ck_administrador_estado"),
+        sa.CheckConstraint(
+            "estado IN ('" + "','".join(ADMIN_STATES) + "')", name="ck_administrador_estado"
+        ),
     )
     op.create_table(
         "sesion",

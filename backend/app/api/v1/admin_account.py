@@ -17,7 +17,11 @@ def update_profile(body: ProfileIn, admin: AdminDep, accounts: AccountDep) -> Ad
 
 @router.post("/profile/delete", status_code=status.HTTP_204_NO_CONTENT)
 def delete_account(
-    body: DeleteAccountIn, response: Response, admin: AdminDep, accounts: AccountDep, settings: SettingsDep
+    body: DeleteAccountIn,
+    response: Response,
+    admin: AdminDep,
+    accounts: AccountDep,
+    settings: SettingsDep,
 ) -> None:
     """Elimina mi cuenta verificando la contraseña (V-19): se anonimiza, se cierra la sesión y no se reactiva."""
     accounts.delete_account(admin, body.password)

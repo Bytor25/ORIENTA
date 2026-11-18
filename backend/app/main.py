@@ -63,5 +63,9 @@ async def app_exception_handler(request: Request, exc: AppBaseException) -> JSON
     content: dict = {"detail": exc.message}
     if exc.details:
         content["errors"] = exc.details
-    headers = {"Retry-After": str(exc.retry_after_seconds)} if hasattr(exc, "retry_after_seconds") else None
+    headers = (
+        {"Retry-After": str(exc.retry_after_seconds)}
+        if hasattr(exc, "retry_after_seconds")
+        else None
+    )
     return JSONResponse(status_code=exc.status_code, content=content, headers=headers)

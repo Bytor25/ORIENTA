@@ -13,8 +13,9 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
-from typing import Any, Callable
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
 
 from app.auth.service import AdminPrincipal
 from app.catalog.repository import SqlCatalogRepository
@@ -37,7 +38,7 @@ class FormatService:
         formats: SqlFormatRepository,
         catalog: SqlCatalogRepository,
         stations: SqlStationRepository,
-        now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._formats = formats
         self._catalog = catalog
@@ -55,7 +56,8 @@ class FormatService:
             "timestamp": {"path": "ts", "format": "auto"},
             "values": [
                 {"sensor": s.key, "variable": v.key, "path": f"sensors.{s.key}.{v.key}"}
-                for s in sensors for v in s.variables
+                for s in sensors
+                for v in s.variables
             ],
             "errors": [{"sensor": s.key, "path": f"sensors.{s.key}.error_code"} for s in sensors],
         }
@@ -67,35 +69,49 @@ class FormatService:
         try:
             definition = parse_definition(raw)
         except DefinitionError as exc:
-            raise InvalidValidationError("El formato no es válido", {"fields": exc.problems}) from exc
+            raise InvalidValidationError(
+                "El formato no es válido", {"fields": exc.problems}
+            ) from exc
         catalog = {s.key: {v.key for v in s.variables} for s in self._catalog.list_sensors()}
         problems: dict[str, str] = {}
         for index, rule in enumerate(definition.values):
             if rule.sensor not in catalog:
-                problems[f"values[{index}].sensor"] = f"el sensor {rule.sensor} no existe en el catálogo"
+                problems[f"values[{index}].sensor"] = (
+                    f"el sensor {rule.sensor} no existe en el catálogo"
+                )
             elif rule.variable not in catalog[rule.sensor]:
-                problems[f"values[{index}].variable"] = f"el sensor {rule.sensor} no mide {rule.variable}"
+                problems[f"values[{index}].variable"] = (
+                    f"el sensor {rule.sensor} no mide {rule.variable}"
+                )
         for index, rule in enumerate(definition.errors):
             if rule.sensor not in catalog:
-                problems[f"errors[{index}].sensor"] = f"el sensor {rule.sensor} no existe en el catálogo"
+                problems[f"errors[{index}].sensor"] = (
+                    f"el sensor {rule.sensor} no existe en el catálogo"
+                )
         if problems:
             raise InvalidValidationError("El formato no es válido", {"fields": problems})
         return definition
 
     @staticmethod
-    def _check_text(name: str | None, description: str | None, require_name: bool = True) -> dict[str, str]:
+    def _check_text(
+        name: str | None, description: str | None, require_name: bool = True
+    ) -> dict[str, str]:
         problems: dict[str, str] = {}
         if require_name and not (name or "").strip():
             problems["name"] = "El nombre es obligatorio"
         elif name and len(name.strip()) > MAX_NAME:
             problems["name"] = f"El nombre no puede pasar de {MAX_NAME} caracteres"
         if description and len(description) > MAX_DESCRIPTION:
-            problems["description"] = f"La descripción no puede pasar de {MAX_DESCRIPTION} caracteres"
+            problems["description"] = (
+                f"La descripción no puede pasar de {MAX_DESCRIPTION} caracteres"
+            )
         return problems
 
     # -- crear, versionar y restaurar -----------------------------------------------------------------
 
-    def create(self, admin: AdminPrincipal, name: str, description: str | None, definition: Any) -> FormatRecord:
+    def create(
+        self, admin: AdminPrincipal, name: str, description: str | None, definition: Any
+    ) -> FormatRecord:
         problems = self._check_text(name, description)
         if not problems and self._formats.name_taken(name):
             problems["name"] = "Ya existe un formato con ese nombre"
@@ -103,7 +119,11 @@ class FormatService:
             raise InvalidValidationError("Hay campos con errores", {"fields": problems})
         parsed = self._validate(definition)
         format_id = self._formats.create(
-            name.strip(), (description or "").strip() or None, parsed.to_dict(), admin.id, self._now()
+            name.strip(),
+            (description or "").strip() or None,
+            parsed.to_dict(),
+            admin.id,
+            self._now(),
         )
         return self.get(format_id)
 
@@ -162,13 +182,22 @@ class FormatService:
     ) -> dict[str, Any]:
         """Interpreta un mensaje de ejemplo. No guarda ninguna lectura (RF-262)."""
         result: dict[str, Any] = {
-            "valid_definition": False, "definition_errors": {}, "sample_error": None, "station": None,
-            "timestamp": None, "recognized": [], "missing": [], "problems": [], "unassigned": [],
+            "valid_definition": False,
+            "definition_errors": {},
+            "sample_error": None,
+            "station": None,
+            "timestamp": None,
+            "recognized": [],
+            "missing": [],
+            "problems": [],
+            "unassigned": [],
         }
         if definition is None:
             definition = self.get(format_id).definition if format_id is not None else None
         if definition is None:
-            raise InvalidValidationError("Indique el formato (definition) o su identificador (format_id)")
+            raise InvalidValidationError(
+                "Indique el formato (definition) o su identificador (format_id)"
+            )
         try:
             parsed = self._validate(definition)
         except InvalidValidationError as exc:
@@ -179,12 +208,16 @@ class FormatService:
         data = sample
         if isinstance(sample, str):
             if len(sample.encode("utf-8")) > MAX_SAMPLE_BYTES:
-                result["sample_error"] = f"El mensaje de ejemplo es demasiado grande (máximo {MAX_SAMPLE_BYTES} bytes)"
+                result["sample_error"] = (
+                    f"El mensaje de ejemplo es demasiado grande (máximo {MAX_SAMPLE_BYTES} bytes)"
+                )
                 return result
             try:
                 data = json.loads(sample)
             except json.JSONDecodeError as exc:
-                result["sample_error"] = f"El mensaje no es JSON válido: {exc.msg} (línea {exc.lineno}, columna {exc.colno})"
+                result["sample_error"] = (
+                    f"El mensaje no es JSON válido: {exc.msg} (línea {exc.lineno}, columna {exc.colno})"
+                )
                 return result
         if not isinstance(data, dict):
             result["sample_error"] = "El mensaje de ejemplo debe ser un objeto JSON"
@@ -192,13 +225,19 @@ class FormatService:
 
         topic_station = station_code or "est-prueba"
         interpretation = interpret(parsed, data, topic_station)
-        result["recognized"] = [{"sensor": s, "variable": v, "value": value} for s, v, value in interpretation.recognized]
-        result["missing"] = [{"sensor": s, "variable": v, "path": p} for s, v, p in interpretation.missing]
+        result["recognized"] = [
+            {"sensor": s, "variable": v, "value": value}
+            for s, v, value in interpretation.recognized
+        ]
+        result["missing"] = [
+            {"sensor": s, "variable": v, "path": p} for s, v, p in interpretation.missing
+        ]
         result["problems"] = list(interpretation.problems)
 
         station_value = interpretation.message["station"]
         result["station"] = {
-            "value": station_value, "found": interpretation.station_found,
+            "value": station_value,
+            "found": interpretation.station_found,
             "matches_station": (station_value == station_code) if station_code else None,
         }
         instant, exact = parse_timestamp(interpretation.timestamp_raw)
@@ -223,4 +262,8 @@ class FormatService:
 
     def _assigned_variables(self, station_id: int) -> dict[str, set[str]]:
         assigned_keys = set(self._catalog.assigned_sensor_keys(station_id))
-        return {s.key: {v.key for v in s.variables} for s in self._catalog.list_sensors() if s.key in assigned_keys}
+        return {
+            s.key: {v.key for v in s.variables}
+            for s in self._catalog.list_sensors()
+            if s.key in assigned_keys
+        }

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Annotated
 
@@ -15,17 +15,17 @@ from app.auth.accounts import AccountService, RecoveryPolicy
 from app.auth.attempts import LoginAttempts, LoginLimits
 from app.auth.mail import EmailSender, LogEmailSender, SmtpEmailSender
 from app.auth.service import AdminPrincipal, AuthService
+from app.auth.store import AdminStore
 from app.catalog.repository import SqlCatalogRepository
 from app.catalog.service import CatalogService, SensorAssignmentService
-from app.formats.repository import SqlFormatRepository
-from app.formats.service import FormatService
-from app.auth.store import AdminStore
 from app.config.settings import Settings, get_settings
 from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.db.store import SqlStore, create_engine_from_url
 from app.downloads.captcha import Captcha
 from app.downloads.factory import build_captcha, build_download_service
 from app.downloads.service import DownloadService
+from app.formats.repository import SqlFormatRepository
+from app.formats.service import FormatService
 from app.public.repository import SqlPublicRepository
 from app.public.service import PublicService
 from app.stations.broker import BrokerAdmin, LocalBrokerAdmin
@@ -48,7 +48,10 @@ def _engine_for(url: str) -> sa.Engine:
 def get_engine(settings: Annotated[Settings, Depends(get_settings)]) -> sa.Engine:
     url = settings.database_url.get_secret_value()
     if not url:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "La base de datos no está configurada (DATABASE_URL)")
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "La base de datos no está configurada (DATABASE_URL)",
+        )
     return _engine_for(url)
 
 
@@ -64,8 +67,10 @@ def get_auth_service(engine: EngineDep, settings: SettingsDep) -> AuthService:
         attempts=LoginAttempts(
             engine,
             LoginLimits(
-                settings.login_max_failures_account, settings.login_max_failures_ip,
-                timedelta(minutes=settings.login_window_minutes), timedelta(minutes=settings.login_max_lock_minutes),
+                settings.login_max_failures_account,
+                settings.login_max_failures_ip,
+                timedelta(minutes=settings.login_window_minutes),
+                timedelta(minutes=settings.login_max_lock_minutes),
             ),
         ),
     )
@@ -79,22 +84,34 @@ _log_mailer = LogEmailSender()
 def get_mailer(settings: Annotated[Settings, Depends(get_settings)]) -> EmailSender:
     if settings.email_backend == "smtp":
         if not settings.smtp_host or not settings.smtp_from:
-            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "SMTP_HOST y SMTP_FROM no están configurados")
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "SMTP_HOST y SMTP_FROM no están configurados"
+            )
         return SmtpEmailSender(
-            settings.smtp_host, settings.smtp_port, settings.smtp_username,
-            settings.smtp_password.get_secret_value(), settings.smtp_from,
+            settings.smtp_host,
+            settings.smtp_port,
+            settings.smtp_username,
+            settings.smtp_password.get_secret_value(),
+            settings.smtp_from,
         )
     return _log_mailer
 
 
 def get_account_service(
-    engine: EngineDep, auth: AuthDep, settings: SettingsDep, mailer: Annotated[EmailSender, Depends(get_mailer)]
+    engine: EngineDep,
+    auth: AuthDep,
+    settings: SettingsDep,
+    mailer: Annotated[EmailSender, Depends(get_mailer)],
 ) -> AccountService:
     return AccountService(
-        AdminStore(engine), auth, mailer, settings.public_base_url,
+        AdminStore(engine),
+        auth,
+        mailer,
+        settings.public_base_url,
         RecoveryPolicy(
             timedelta(minutes=settings.recovery_link_minutes),
-            timedelta(seconds=settings.recovery_resend_wait_seconds), settings.recovery_max_per_hour,
+            timedelta(seconds=settings.recovery_resend_wait_seconds),
+            settings.recovery_max_per_hour,
         ),
     )
 
@@ -103,8 +120,12 @@ AccountDep = Annotated[AccountService, Depends(get_account_service)]
 
 
 @lru_cache
-def _dynsec_for(host: str, port: int, username: str, password: str, use_tls: bool, ca_file: str, acl: str) -> BrokerAdmin:
-    transport = MqttDynsecTransport(host, port, username, password, use_tls=use_tls, ca_file=ca_file or None)
+def _dynsec_for(
+    host: str, port: int, username: str, password: str, use_tls: bool, ca_file: str, acl: str
+) -> BrokerAdmin:
+    transport = MqttDynsecTransport(
+        host, port, username, password, use_tls=use_tls, ca_file=ca_file or None
+    )
     return DynsecBrokerAdmin(transport, publish_acl=acl)
 
 
@@ -112,11 +133,17 @@ def get_broker_admin(settings: Annotated[Settings, Depends(get_settings)]) -> Br
     """``local`` (desarrollo, sin bróker) o ``dynsec`` (Mosquitto con dynamic security)."""
     if settings.broker_admin == "dynsec":
         if not settings.broker_admin_host:
-            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "BROKER_ADMIN_HOST no está configurado")
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "BROKER_ADMIN_HOST no está configurado"
+            )
         return _dynsec_for(
-            settings.broker_admin_host, settings.broker_admin_port, settings.broker_admin_username,
-            settings.broker_admin_password.get_secret_value(), settings.broker_admin_use_tls,
-            settings.broker_admin_ca_file, settings.broker_dynsec_publish_acl,
+            settings.broker_admin_host,
+            settings.broker_admin_port,
+            settings.broker_admin_username,
+            settings.broker_admin_password.get_secret_value(),
+            settings.broker_admin_use_tls,
+            settings.broker_admin_ca_file,
+            settings.broker_dynsec_publish_acl,
         )
     return LocalBrokerAdmin()
 
@@ -145,7 +172,10 @@ def get_station_service(
         SqlStore(engine),
         auth,
         area=AreaBounds(
-            settings.area_lat_min, settings.area_lat_max, settings.area_lon_min, settings.area_lon_max
+            settings.area_lat_min,
+            settings.area_lat_max,
+            settings.area_lon_min,
+            settings.area_lon_max,
         ),
     )
 
@@ -161,14 +191,18 @@ CatalogServiceDep = Annotated[CatalogService, Depends(get_catalog_service)]
 
 
 def get_assignment_service(engine: EngineDep) -> SensorAssignmentService:
-    return SensorAssignmentService(SqlCatalogRepository(engine), SqlStationRepository(engine), SqlStore(engine))
+    return SensorAssignmentService(
+        SqlCatalogRepository(engine), SqlStationRepository(engine), SqlStore(engine)
+    )
 
 
 AssignmentServiceDep = Annotated[SensorAssignmentService, Depends(get_assignment_service)]
 
 
 def get_format_service(engine: EngineDep) -> FormatService:
-    return FormatService(SqlFormatRepository(engine), SqlCatalogRepository(engine), SqlStationRepository(engine))
+    return FormatService(
+        SqlFormatRepository(engine), SqlCatalogRepository(engine), SqlStationRepository(engine)
+    )
 
 
 FormatServiceDep = Annotated[FormatService, Depends(get_format_service)]
@@ -219,10 +253,12 @@ AdminDep = Annotated[AdminPrincipal, Depends(require_admin)]
 
 def get_clock():
     """Reloj de la consulta pública; las pruebas lo reemplazan por uno fijo."""
-    return lambda: datetime.now(timezone.utc)
+    return lambda: datetime.now(UTC)
 
 
-def get_public_service(engine: EngineDep, clock: Annotated[object, Depends(get_clock)]) -> PublicService:
+def get_public_service(
+    engine: EngineDep, clock: Annotated[object, Depends(get_clock)]
+) -> PublicService:
     return PublicService(SqlPublicRepository(engine), clock)
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
@@ -15,13 +15,13 @@ from app.stations.models import DeletedStationRecord, StationRecord
 
 
 def _utc(moment: datetime) -> datetime:
-    return moment.astimezone(timezone.utc) if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _aware(moment: datetime | None) -> datetime | None:
     if moment is None:
         return None
-    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _float(value) -> float | None:
@@ -44,19 +44,35 @@ class SqlStationRepository:
             for station_id, key in conn.execute(
                 sa.select(t.estacion_sensor.c.estacion_id, t.sensor_catalogo.c.clave)
                 .select_from(
-                    t.estacion_sensor.join(t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id)
+                    t.estacion_sensor.join(
+                        t.sensor_catalogo, t.sensor_catalogo.c.id == t.estacion_sensor.c.sensor_id
+                    )
                 )
-                .where(t.estacion_sensor.c.estacion_id.in_(list(sensors)), t.estacion_sensor.c.retirado_en.is_(None))
+                .where(
+                    t.estacion_sensor.c.estacion_id.in_(list(sensors)),
+                    t.estacion_sensor.c.retirado_en.is_(None),
+                )
                 .order_by(t.sensor_catalogo.c.clave)
             ):
                 sensors[station_id].append(key)
         return [
             StationRecord(
-                id=r.id, code=r.codigo, name=r.nombre, description=r.descripcion, address=r.direccion,
-                latitude=_float(r.latitud), longitude=_float(r.longitud), state=StationState(r.estado),
-                version=r.version, created_at=_aware(r.creada_en), created_by=r.creada_por,
-                last_message_at=_aware(r.ultimo_mensaje_en), alert_level=r.nivel_alerta, deleted_at=_aware(r.eliminada_en),
-                deleted_by=r.eliminada_por, delete_reason=r.motivo_eliminacion,
+                id=r.id,
+                code=r.codigo,
+                name=r.nombre,
+                description=r.descripcion,
+                address=r.direccion,
+                latitude=_float(r.latitud),
+                longitude=_float(r.longitud),
+                state=StationState(r.estado),
+                version=r.version,
+                created_at=_aware(r.creada_en),
+                created_by=r.creada_por,
+                last_message_at=_aware(r.ultimo_mensaje_en),
+                alert_level=r.nivel_alerta,
+                deleted_at=_aware(r.eliminada_en),
+                deleted_by=r.eliminada_por,
+                delete_reason=r.motivo_eliminacion,
                 sensors=tuple(sensors[r.id]),
             )
             for r in rows
@@ -67,7 +83,9 @@ class SqlStationRepository:
             found = self._records(conn, t.estacion.c.id == station_id)
         return found[0] if found else None
 
-    def list_stations(self, include_hidden: bool = True, include_deleted: bool = False) -> list[StationRecord]:
+    def list_stations(
+        self, include_hidden: bool = True, include_deleted: bool = False
+    ) -> list[StationRecord]:
         excluded: list[str] = []
         if not include_hidden:
             excluded.append(StationState.HIDDEN.value)
@@ -86,8 +104,9 @@ class SqlStationRepository:
             names: dict = {}
             if admin_ids:
                 for row in conn.execute(
-                    sa.select(t.administrador.c.id, t.administrador.c.nombre, t.administrador.c.estado)
-                    .where(t.administrador.c.id.in_(admin_ids))
+                    sa.select(
+                        t.administrador.c.id, t.administrador.c.nombre, t.administrador.c.estado
+                    ).where(t.administrador.c.id.in_(admin_ids))
                 ):
                     names[row.id] = None if row.estado == "Deleted" else row.nombre
         ordered = sorted(records, key=lambda r: (r.deleted_at is None, r.deleted_at), reverse=True)
@@ -100,7 +119,10 @@ class SqlStationRepository:
 
     def code_exists(self, code: str) -> bool:
         with self._engine.connect() as conn:
-            return conn.execute(sa.select(t.estacion.c.id).where(t.estacion.c.codigo == code)).first() is not None
+            return (
+                conn.execute(sa.select(t.estacion.c.id).where(t.estacion.c.codigo == code)).first()
+                is not None
+            )
 
     def next_code(self) -> str:
         """``est-001``, ``est-002``…: el siguiente número libre."""
@@ -143,9 +165,16 @@ class SqlStationRepository:
             with self._engine.begin() as conn:
                 station_id = conn.execute(
                     sa.insert(t.estacion).values(
-                        codigo=code, nombre=name, descripcion=description, direccion=address,
-                        latitud=latitude, longitud=longitude, estado=StationState.NO_DATA.value,
-                        creada_en=_utc(now), creada_por=created_by, version=1,
+                        codigo=code,
+                        nombre=name,
+                        descripcion=description,
+                        direccion=address,
+                        latitud=latitude,
+                        longitud=longitude,
+                        estado=StationState.NO_DATA.value,
+                        creada_en=_utc(now),
+                        creada_por=created_by,
+                        version=1,
                     )
                 ).inserted_primary_key[0]
                 for key in sensors:
@@ -159,14 +188,16 @@ class SqlStationRepository:
                     )
                 conn.execute(
                     sa.insert(t.credencial_estacion).values(
-                        estacion_id=station_id, usuario_broker=credential_user,
-                        creada_en=_utc(now), sincronizada_con_broker=credential_synced,
+                        estacion_id=station_id,
+                        usuario_broker=credential_user,
+                        creada_en=_utc(now),
+                        sincronizada_con_broker=credential_synced,
                     )
                 )
         except IntegrityError as exc:
             raise ResourceConflictError("Ya existe una estación con ese código") from exc
         record = self.get(station_id)
-        assert record is not None
+        assert record is not None  # noqa: S101
         return record
 
     def update(self, station_id: int, expected_version: int, values: dict) -> StationRecord:
@@ -184,11 +215,15 @@ class SqlStationRepository:
             if result.rowcount == 0:
                 self._explain_failure(conn, station_id)
         record = self.get(station_id)
-        assert record is not None
+        assert record is not None  # noqa: S101
         return record
 
     def transition(
-        self, station_id: int, from_state: StationState, to_state: StationState, extra: dict | None = None
+        self,
+        station_id: int,
+        from_state: StationState,
+        to_state: StationState,
+        extra: dict | None = None,
     ) -> StationRecord:
         """Cambia el estado solo si sigue siendo ``from_state`` (evita carreras entre administradores)."""
         with self._engine.begin() as conn:
@@ -200,13 +235,15 @@ class SqlStationRepository:
             if result.rowcount == 0:
                 self._explain_failure(conn, station_id)
         record = self.get(station_id)
-        assert record is not None
+        assert record is not None  # noqa: S101
         return record
 
     @staticmethod
     def _explain_failure(conn: sa.Connection, station_id: int) -> None:
         row = conn.execute(
-            sa.select(t.estacion.c.estado, t.estacion.c.version).where(t.estacion.c.id == station_id)
+            sa.select(t.estacion.c.estado, t.estacion.c.version).where(
+                t.estacion.c.id == station_id
+            )
         ).first()
         if row is None:
             raise ResourceNotFoundError("Estación no encontrada")

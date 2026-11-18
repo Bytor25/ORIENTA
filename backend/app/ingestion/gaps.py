@@ -8,9 +8,9 @@ muestran como "sin datos", sin interpolar.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Iterable
 
 DEFAULT_GAP_THRESHOLD = timedelta(seconds=60)
 

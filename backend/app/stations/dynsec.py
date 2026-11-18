@@ -26,7 +26,8 @@ import secrets
 import ssl
 import threading
 import uuid
-from typing import Any, Callable, Protocol
+from collections.abc import Callable
+from typing import Any, Protocol
 
 from app.core.exceptions import ExternalServiceError
 from app.ingestion.topics import ROOT, readings_topic
@@ -64,11 +65,12 @@ class DynsecBrokerAdmin:
         responses = self._transport.send(commands)
         if len(responses) != len(commands):
             raise ExternalServiceError("El bróker respondió de forma incompleta")
-        for command, response in zip(commands, responses):
+        for command, response in zip(commands, responses, strict=True):
             error = response.get("error")
             if error and not any(fragment in str(error).lower() for fragment in tolerate):
                 raise ExternalServiceError(
-                    f"El bróker rechazó {command['command']}: {error}", {"command": command["command"]}
+                    f"El bróker rechazó {command['command']}: {error}",
+                    {"command": command["command"]},
                 )
 
     def _role_commands(self, code: str) -> list[dict[str, Any]]:
@@ -77,8 +79,12 @@ class DynsecBrokerAdmin:
             {"command": "createRole", "rolename": role, "textname": f"Estación {code}"},
             *(
                 {
-                    "command": "addRoleACL", "rolename": role, "acltype": self._acl,
-                    "topic": topic, "priority": 0, "allow": True,
+                    "command": "addRoleACL",
+                    "rolename": role,
+                    "acltype": self._acl,
+                    "topic": topic,
+                    "priority": 0,
+                    "allow": True,
                 }
                 for topic in (readings_topic(code), status_topic(code))
             ),
@@ -92,8 +98,18 @@ class DynsecBrokerAdmin:
             self._run(
                 [
                     *self._role_commands(code),
-                    {"command": "createClient", "username": code, "password": password, "textname": f"Estación {code}"},
-                    {"command": "addClientRole", "username": code, "rolename": role_name(code), "priority": ROLE_PRIORITY},
+                    {
+                        "command": "createClient",
+                        "username": code,
+                        "password": password,
+                        "textname": f"Estación {code}",
+                    },
+                    {
+                        "command": "addClientRole",
+                        "username": code,
+                        "rolename": role_name(code),
+                        "priority": ROLE_PRIORITY,
+                    },
                 ]
             )
         except ExternalServiceError:
@@ -115,7 +131,9 @@ class DynsecBrokerAdmin:
         return StationCredentials(code, password, readings_topic(code), broker_synced=True)
 
     def suspend(self, code: str) -> None:
-        self._run([{"command": "disableClient", "username": code}])  # RN-38: también cierra su conexión
+        self._run(
+            [{"command": "disableClient", "username": code}]
+        )  # RN-38: también cierra su conexión
 
     def resume(self, code: str) -> None:
         self._run([{"command": "enableClient", "username": code}])
@@ -185,7 +203,9 @@ class MqttDynsecTransport:
         except (ValueError, UnicodeDecodeError):
             return
         responses = body.get("responses", []) if isinstance(body, dict) else []
-        correlation = next((r.get("correlationData") for r in responses if r.get("correlationData")), None)
+        correlation = next(
+            (r.get("correlationData") for r in responses if r.get("correlationData")), None
+        )
         with self._lock:
             waiter = self._pending.get(correlation)
         if waiter:

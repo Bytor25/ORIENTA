@@ -38,21 +38,41 @@ export function LoginClient() {
         <p className="mt-1 text-sm text-slate-500">Solo para administradores de la plataforma.</p>
         <form onSubmit={submit} className="mt-6 space-y-4">
           <Field label="Correo electrónico">
-            <input className={inputClass} type="email" autoComplete="username" required value={email}
-              onChange={(e) => setEmail(e.target.value)} />
+            <input
+              className={inputClass}
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </Field>
           <Field label="Contraseña">
-            <input className={inputClass} type="password" autoComplete="current-password" required value={password}
-              onChange={(e) => setPassword(e.target.value)} />
+            <input
+              className={inputClass}
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </Field>
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-red-600">
+              {error}
+            </p>
+          )}
           <Button type="submit" disabled={busy || !email || !password} className="w-full">
             {busy ? "Ingresando…" : "Ingresar"}
           </Button>
         </form>
         <div className="mt-4 flex flex-col gap-1 text-sm">
-          <Link href="/recover" className="text-leaf hover:underline">¿Olvidó su contraseña?</Link>
-          <Link href="/" className="text-slate-500 hover:underline">Volver al mapa</Link>
+          <Link href="/recover" className="text-leaf hover:underline">
+            ¿Olvidó su contraseña?
+          </Link>
+          <Link href="/" className="text-slate-500 hover:underline">
+            Volver al mapa
+          </Link>
         </div>
       </Card>
     </div>

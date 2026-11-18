@@ -26,7 +26,12 @@ SENSOR_STATES = ("Ok", "Warning", "Offline")
 variable = sa.Table(
     "variable",
     metadata,
-    sa.Column("id", sa.SmallInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+    sa.Column(
+        "id",
+        sa.SmallInteger().with_variant(sa.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    ),
     sa.Column("clave", sa.String(32), nullable=False, unique=True),  # identificador del contrato
     sa.Column("nombre", sa.String(64), nullable=False),
     sa.Column("simbolo", sa.String(16), nullable=False),
@@ -41,7 +46,12 @@ variable = sa.Table(
 sensor_catalogo = sa.Table(
     "sensor_catalogo",
     metadata,
-    sa.Column("id", sa.SmallInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+    sa.Column(
+        "id",
+        sa.SmallInteger().with_variant(sa.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    ),
     sa.Column("clave", sa.String(32), nullable=False, unique=True),  # identificador del contrato
     sa.Column("nombre_corto", sa.String(64), nullable=False),
     sa.Column("fabricante", sa.String(128), nullable=True),
@@ -74,14 +84,20 @@ estacion = sa.Table(
     sa.Column("nivel_alerta", sa.String(16), nullable=False, server_default="Ninguno"),
     sa.Column("primer_mensaje_en", sa.DateTime(timezone=True), nullable=True),
     sa.Column("ultimo_mensaje_en", sa.DateTime(timezone=True), nullable=True),  # hora de llegada
-    sa.Column("creada_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+    sa.Column(
+        "creada_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
     # Formato del mensaje MQTT asignado (V-27). NULL = formato base del contrato. Sin FK por compatibilidad con SQLite.
     sa.Column("formato_id", sa.Integer, nullable=True),
-    sa.Column("creada_por", sa.Uuid, nullable=True),  # id del administrador; sin FK: el id se conserva al anonimizar
+    sa.Column(
+        "creada_por", sa.Uuid, nullable=True
+    ),  # id del administrador; sin FK: el id se conserva al anonimizar
     sa.Column("eliminada_en", sa.DateTime(timezone=True), nullable=True),
     sa.Column("eliminada_por", sa.Uuid, nullable=True),
     sa.Column("motivo_eliminacion", sa.Text, nullable=True),
-    sa.Column("version", sa.Integer, nullable=False, server_default="1"),  # control de versión optimista (RQ-37)
+    sa.Column(
+        "version", sa.Integer, nullable=False, server_default="1"
+    ),  # control de versión optimista (RQ-37)
     sa.CheckConstraint(
         "estado IN ('" + "','".join(STATION_STATES) + "')", name="ck_estacion_estado"
     ),
@@ -94,7 +110,9 @@ estacion_sensor = sa.Table(
     sa.Column("sensor_id", sa.SmallInteger, sa.ForeignKey("sensor_catalogo.id"), primary_key=True),
     sa.Column("estado", sa.String(16), nullable=False, server_default="Offline"),
     sa.Column("ultimo_dato_en", sa.DateTime(timezone=True), nullable=True),
-    sa.Column("asignado_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+    sa.Column(
+        "asignado_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
     sa.Column("retirado_en", sa.DateTime(timezone=True), nullable=True),
     sa.CheckConstraint(
         "estado IN ('" + "','".join(SENSOR_STATES) + "')", name="ck_estacion_sensor_estado"
@@ -113,7 +131,12 @@ lectura = sa.Table(
     sa.Column("codigo_error", sa.SmallInteger, nullable=True),
     sa.Column("corregida", sa.Boolean, nullable=False, server_default=sa.false()),
 )
-sa.Index("ix_lectura_estacion_variable_tiempo", lectura.c.estacion_id, lectura.c.variable_id, lectura.c.tiempo.desc())
+sa.Index(
+    "ix_lectura_estacion_variable_tiempo",
+    lectura.c.estacion_id,
+    lectura.c.variable_id,
+    lectura.c.tiempo.desc(),
+)
 
 # Un mensaje por fila: base de los huecos y de la desconexión (RN-34), que se miden
 # con la hora de llegada y no con la marca de tiempo de la estación.
@@ -129,7 +152,12 @@ recepcion = sa.Table(
 mensaje_rechazado = sa.Table(
     "mensaje_rechazado",
     metadata,
-    sa.Column("id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+    sa.Column(
+        "id",
+        sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    ),
     sa.Column("estacion_codigo", sa.String(64), nullable=True),
     sa.Column("estacion_id", sa.Integer, nullable=True),
     sa.Column("recibido_en", sa.DateTime(timezone=True), nullable=False),
@@ -142,7 +170,12 @@ sa.Index("ix_mensaje_rechazado_recibido", mensaje_rechazado.c.recibido_en)
 alerta = sa.Table(
     "alerta",
     metadata,
-    sa.Column("id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+    sa.Column(
+        "id",
+        sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    ),
     sa.Column("tipo", sa.String(64), nullable=False),
     sa.Column("estado", sa.String(16), nullable=False, server_default="Informative"),
     sa.Column("estacion_id", sa.Integer, nullable=True),
@@ -154,22 +187,32 @@ alerta = sa.Table(
     sa.Column("descripcion", sa.Text, nullable=False),
     sa.Column("evidencia", JSONType, nullable=True),
 )
-sa.Index("ix_alerta_tipo_estacion_abierta", alerta.c.tipo, alerta.c.estacion_id, alerta.c.cerrada_en)
+sa.Index(
+    "ix_alerta_tipo_estacion_abierta", alerta.c.tipo, alerta.c.estacion_id, alerta.c.cerrada_en
+)
 
 administrador = sa.Table(
     "administrador",
     metadata,
     sa.Column("id", sa.Uuid, primary_key=True),
     sa.Column("nombre", sa.String(128), nullable=False),
-    sa.Column("correo", sa.String(254), nullable=False, unique=True),  # normalizado: minúsculas, sin espacios (RQ-57)
-    sa.Column("hash_contrasena", sa.Text, nullable=True),  # Argon2id (RNF-07); NULL en cuentas eliminadas (RN-20)
+    sa.Column(
+        "correo", sa.String(254), nullable=False, unique=True
+    ),  # normalizado: minúsculas, sin espacios (RQ-57)
+    sa.Column(
+        "hash_contrasena", sa.Text, nullable=True
+    ),  # Argon2id (RNF-07); NULL en cuentas eliminadas (RN-20)
     sa.Column("hash_contrasena_anterior", sa.Text, nullable=True),  # RN-07
     sa.Column("estado", sa.String(16), nullable=False, server_default="New"),
-    sa.Column("creado_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+    sa.Column(
+        "creado_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
     sa.Column("activado_en", sa.DateTime(timezone=True), nullable=True),
     sa.Column("eliminado_en", sa.DateTime(timezone=True), nullable=True),
     sa.Column("eliminado_por", sa.Uuid, nullable=True),
-    sa.CheckConstraint("estado IN ('" + "','".join(ADMIN_STATES) + "')", name="ck_administrador_estado"),
+    sa.CheckConstraint(
+        "estado IN ('" + "','".join(ADMIN_STATES) + "')", name="ck_administrador_estado"
+    ),
 )
 
 # Enlaces de recuperación de contraseña (V-10). Solo se guarda el SHA-256 del token; vence, se usa
@@ -177,7 +220,12 @@ administrador = sa.Table(
 token_recuperacion = sa.Table(
     "token_recuperacion",
     metadata,
-    sa.Column("id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+    sa.Column(
+        "id",
+        sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    ),
     sa.Column("administrador_id", sa.Uuid, sa.ForeignKey("administrador.id"), nullable=False),
     sa.Column("token_hash", sa.String(64), nullable=False, unique=True),
     sa.Column("creado_en", sa.DateTime(timezone=True), nullable=False),
@@ -185,7 +233,11 @@ token_recuperacion = sa.Table(
     sa.Column("usado_en", sa.DateTime(timezone=True), nullable=True),
     sa.Column("invalidado_en", sa.DateTime(timezone=True), nullable=True),
 )
-sa.Index("ix_token_recuperacion_admin", token_recuperacion.c.administrador_id, token_recuperacion.c.creado_en)
+sa.Index(
+    "ix_token_recuperacion_admin",
+    token_recuperacion.c.administrador_id,
+    token_recuperacion.c.creado_en,
+)
 
 # Generación de archivos de descarga (V-05). La tarea persiste en la base y el archivo vive en disco
 # solo 12 horas (RN-40). Sin historial: de cada persona solo se conserva el último archivo.
@@ -194,7 +246,9 @@ descarga = sa.Table(
     metadata,
     sa.Column("id", sa.Uuid, primary_key=True),
     sa.Column("ip_hash", sa.String(64), nullable=False),  # SHA-256 de la IP: no se guarda en claro
-    sa.Column("estado", sa.String(16), nullable=False),  # Validating, Generating, Generated, Error, Canceled
+    sa.Column(
+        "estado", sa.String(16), nullable=False
+    ),  # Validating, Generating, Generated, Error, Canceled
     sa.Column("formato", sa.String(4), nullable=False),
     sa.Column("filtros", JSONType, nullable=False),
     sa.Column("filas_total", sa.Integer, nullable=True),
@@ -208,7 +262,8 @@ descarga = sa.Table(
     sa.Column("actualizado_en", sa.DateTime(timezone=True), nullable=False),
     sa.Column("vence_en", sa.DateTime(timezone=True), nullable=True),
     sa.CheckConstraint(
-        "estado IN ('Validating','Generating','Generated','Error','Canceled')", name="ck_descarga_estado"
+        "estado IN ('Validating','Generating','Generated','Error','Canceled')",
+        name="ck_descarga_estado",
     ),
 )
 sa.Index("ix_descarga_ip", descarga.c.ip_hash, descarga.c.creado_en)
@@ -217,18 +272,30 @@ sa.Index("ix_descarga_ip", descarga.c.ip_hash, descarga.c.creado_en)
 descarga_acceso = sa.Table(
     "descarga_acceso",
     metadata,
-    sa.Column("id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+    sa.Column(
+        "id",
+        sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    ),
     sa.Column("tipo", sa.String(10), nullable=False),  # generar o descargar
     sa.Column("ip_hash", sa.String(64), nullable=False),
     sa.Column("ocurrido_en", sa.DateTime(timezone=True), nullable=False),
 )
-sa.Index("ix_descarga_acceso", descarga_acceso.c.tipo, descarga_acceso.c.ip_hash, descarga_acceso.c.ocurrido_en)
+sa.Index(
+    "ix_descarga_acceso",
+    descarga_acceso.c.tipo,
+    descarga_acceso.c.ip_hash,
+    descarga_acceso.c.ocurrido_en,
+)
 
 # Sesión en el servidor: se puede invalidar al cerrar sesión (RQ-07, RQ-48).
 sesion = sa.Table(
     "sesion",
     metadata,
-    sa.Column("id", sa.String(64), primary_key=True),  # SHA-256 del token; el token solo vive en la cookie
+    sa.Column(
+        "id", sa.String(64), primary_key=True
+    ),  # SHA-256 del token; el token solo vive en la cookie
     sa.Column("administrador_id", sa.Uuid, sa.ForeignKey("administrador.id"), nullable=False),
     sa.Column("creada_en", sa.DateTime(timezone=True), nullable=False),
     sa.Column("vence_en", sa.DateTime(timezone=True), nullable=False),
@@ -241,13 +308,23 @@ sa.Index("ix_sesion_administrador", sesion.c.administrador_id)
 intento_login = sa.Table(
     "intento_login",
     metadata,
-    sa.Column("id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+    sa.Column(
+        "id",
+        sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    ),
     sa.Column("tipo", sa.String(8), nullable=False),  # cuenta o ip
     sa.Column("clave", sa.String(64), nullable=False),
     sa.Column("ocurrido_en", sa.DateTime(timezone=True), nullable=False),
     sa.CheckConstraint("tipo IN ('cuenta','ip')", name="ck_intento_login_tipo"),
 )
-sa.Index("ix_intento_login_clave", intento_login.c.tipo, intento_login.c.clave, intento_login.c.ocurrido_en)
+sa.Index(
+    "ix_intento_login_clave",
+    intento_login.c.tipo,
+    intento_login.c.clave,
+    intento_login.c.ocurrido_en,
+)
 
 # Solo el usuario del bróker y las fechas: la contraseña la guarda el bróker y se
 # muestra una sola vez (RN-28, RQ-61, RQ-93).
@@ -285,14 +362,21 @@ formato_version = sa.Table(
     sa.Column("activa", sa.Boolean, nullable=False, server_default=sa.false()),
     sa.UniqueConstraint("formato_id", "numero", name="uq_formato_version_numero"),
 )
-sa.Index("ix_formato_version_formato_activa", formato_version.c.formato_id, formato_version.c.activa)
+sa.Index(
+    "ix_formato_version_formato_activa", formato_version.c.formato_id, formato_version.c.activa
+)
 
 # Marca de "vista" individual por administrador (RN-09). Solo existe la fila de las alertas vistas:
 # la ausencia significa "sin ver" (RQ-73).
 alerta_vista = sa.Table(
     "alerta_vista",
     metadata,
-    sa.Column("alerta_id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), sa.ForeignKey("alerta.id"), primary_key=True),
+    sa.Column(
+        "alerta_id",
+        sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+        sa.ForeignKey("alerta.id"),
+        primary_key=True,
+    ),
     sa.Column("administrador_id", sa.Uuid, primary_key=True),
     sa.Column("vista_en", sa.DateTime(timezone=True), nullable=False),
 )

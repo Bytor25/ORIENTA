@@ -4,7 +4,7 @@ Se usa un cliente falso para no depender de un bróker real; la prueba contra
 Mosquitto se hace con el simulador (ver simulator/README.md).
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,7 +19,7 @@ from app.ingestion.topics import (
     station_from_status_topic,
 )
 
-NOW = datetime(2026, 11, 18, 14, 30, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 18, 14, 30, 0, tzinfo=UTC)
 
 
 class FakeClient:
@@ -67,7 +67,9 @@ def _subscriber(config=None, handler=None):
         return client
 
     config = config or MqttConfig(host="broker.example", username="plataforma", password="s3creto")
-    subscriber = MqttSubscriber(config, handler or (lambda m: None), client_factory=factory, now_fn=lambda: NOW)
+    subscriber = MqttSubscriber(
+        config, handler or (lambda m: None), client_factory=factory, now_fn=lambda: NOW
+    )
     return subscriber, created[0]
 
 
@@ -107,8 +109,12 @@ def test_invalid_topics_give_no_station(topic):
 
 def test_start_connects_with_tls_credentials_and_background_loop():
     config = MqttConfig(
-        host="broker.example", port=8883, username="plataforma", password="s3creto",
-        use_tls=True, ca_file="/etc/ssl/ca.pem",
+        host="broker.example",
+        port=8883,
+        username="plataforma",
+        password="s3creto",
+        use_tls=True,
+        ca_file="/etc/ssl/ca.pem",
     )
     subscriber, client = _subscriber(config)
     subscriber.start()
@@ -193,7 +199,9 @@ def test_status_reports_connection_history():
 def test_messages_are_delivered_with_station_and_arrival_time():
     received: list[IncomingMessage] = []
     subscriber, client = _subscriber(handler=received.append)
-    client.on_message(client, None, SimpleNamespace(topic=readings_topic("est-003"), payload=b'{"v":1}'))
+    client.on_message(
+        client, None, SimpleNamespace(topic=readings_topic("est-003"), payload=b'{"v":1}')
+    )
     [message] = received
     assert message.station == "est-003"
     assert message.payload == b'{"v":1}'

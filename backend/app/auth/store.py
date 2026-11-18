@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import sqlalchemy as sa
 
@@ -12,13 +12,13 @@ from app.db import tables as t
 
 
 def _utc(moment: datetime) -> datetime:
-    return moment.astimezone(timezone.utc) if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _aware(moment: datetime | None) -> datetime | None:
     if moment is None:
         return None
-    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -58,13 +58,19 @@ class AdminStore:
     def _admin(row) -> AdminRecord:
         return AdminRecord(row.id, row.nombre, row.correo, row.hash_contrasena, row.estado)
 
-    def create_admin(self, name: str, email: str, password_hash: str, state: str, now: datetime) -> AdminRecord:
+    def create_admin(
+        self, name: str, email: str, password_hash: str, state: str, now: datetime
+    ) -> AdminRecord:
         admin_id = uuid.uuid4()
         with self._engine.begin() as conn:
             conn.execute(
                 sa.insert(t.administrador).values(
-                    id=admin_id, nombre=name, correo=email, hash_contrasena=password_hash,
-                    estado=state, creado_en=_utc(now),
+                    id=admin_id,
+                    nombre=name,
+                    correo=email,
+                    hash_contrasena=password_hash,
+                    estado=state,
+                    creado_en=_utc(now),
                     activado_en=_utc(now) if state == "Active" else None,
                 )
             )
@@ -72,28 +78,39 @@ class AdminStore:
 
     def get_by_email(self, email: str) -> AdminRecord | None:
         with self._engine.connect() as conn:
-            row = conn.execute(sa.select(t.administrador).where(t.administrador.c.correo == email)).first()
+            row = conn.execute(
+                sa.select(t.administrador).where(t.administrador.c.correo == email)
+            ).first()
         return self._admin(row) if row else None
 
     def get_by_id(self, admin_id: uuid.UUID) -> AdminRecord | None:
         with self._engine.connect() as conn:
-            row = conn.execute(sa.select(t.administrador).where(t.administrador.c.id == admin_id)).first()
+            row = conn.execute(
+                sa.select(t.administrador).where(t.administrador.c.id == admin_id)
+            ).first()
         return self._admin(row) if row else None
 
     def count_active(self) -> int:
         with self._engine.connect() as conn:
             return conn.execute(
-                sa.select(sa.func.count()).select_from(t.administrador).where(t.administrador.c.estado == "Active")
+                sa.select(sa.func.count())
+                .select_from(t.administrador)
+                .where(t.administrador.c.estado == "Active")
             ).scalar_one()
 
     # -- sesiones -----------------------------------------------------------
 
-    def create_session(self, token_hash: str, admin_id: uuid.UUID, now: datetime, expires_at: datetime) -> None:
+    def create_session(
+        self, token_hash: str, admin_id: uuid.UUID, now: datetime, expires_at: datetime
+    ) -> None:
         with self._engine.begin() as conn:
             conn.execute(
                 sa.insert(t.sesion).values(
-                    id=token_hash, administrador_id=admin_id, creada_en=_utc(now),
-                    vence_en=_utc(expires_at), ultima_actividad_en=_utc(now),
+                    id=token_hash,
+                    administrador_id=admin_id,
+                    creada_en=_utc(now),
+                    vence_en=_utc(expires_at),
+                    ultima_actividad_en=_utc(now),
                 )
             )
 
@@ -103,13 +120,21 @@ class AdminStore:
         if not row:
             return None
         return SessionRecord(
-            row.id, row.administrador_id, _aware(row.creada_en), _aware(row.vence_en),
-            _aware(row.ultima_actividad_en), _aware(row.revocada_en),
+            row.id,
+            row.administrador_id,
+            _aware(row.creada_en),
+            _aware(row.vence_en),
+            _aware(row.ultima_actividad_en),
+            _aware(row.revocada_en),
         )
 
     def touch_session(self, token_hash: str, now: datetime) -> None:
         with self._engine.begin() as conn:
-            conn.execute(sa.update(t.sesion).where(t.sesion.c.id == token_hash).values(ultima_actividad_en=_utc(now)))
+            conn.execute(
+                sa.update(t.sesion)
+                .where(t.sesion.c.id == token_hash)
+                .values(ultima_actividad_en=_utc(now))
+            )
 
     def revoke_session(self, token_hash: str, now: datetime) -> None:
         with self._engine.begin() as conn:
@@ -133,50 +158,76 @@ class AdminStore:
     def set_password(self, admin_id: uuid.UUID, new_hash: str, previous_hash: str | None) -> None:
         with self._engine.begin() as conn:
             conn.execute(
-                sa.update(t.administrador).where(t.administrador.c.id == admin_id)
+                sa.update(t.administrador)
+                .where(t.administrador.c.id == admin_id)
                 .values(hash_contrasena=new_hash, hash_contrasena_anterior=previous_hash)
             )
 
     def set_name(self, admin_id: uuid.UUID, name: str) -> None:
         with self._engine.begin() as conn:
-            conn.execute(sa.update(t.administrador).where(t.administrador.c.id == admin_id).values(nombre=name))
+            conn.execute(
+                sa.update(t.administrador)
+                .where(t.administrador.c.id == admin_id)
+                .values(nombre=name)
+            )
 
     def anonymize(self, admin_id: uuid.UUID, now: datetime, name: str, fake_email: str) -> None:
         """Eliminación de cuenta (RN-20): se conserva el ID; nombre, correo y contraseña se reemplazan."""
         with self._engine.begin() as conn:
             conn.execute(
-                sa.update(t.administrador).where(t.administrador.c.id == admin_id).values(
-                    estado="Deleted", nombre=name, correo=fake_email, hash_contrasena=None,
-                    hash_contrasena_anterior=None, eliminado_en=_utc(now), eliminado_por=admin_id,
+                sa.update(t.administrador)
+                .where(t.administrador.c.id == admin_id)
+                .values(
+                    estado="Deleted",
+                    nombre=name,
+                    correo=fake_email,
+                    hash_contrasena=None,
+                    hash_contrasena_anterior=None,
+                    eliminado_en=_utc(now),
+                    eliminado_por=admin_id,
                 )
             )
 
     # -- recuperación de contraseña -------------------------------------------------
 
-    def create_recovery_token(self, admin_id: uuid.UUID, token_hash: str, now: datetime, expires_at: datetime) -> None:
+    def create_recovery_token(
+        self, admin_id: uuid.UUID, token_hash: str, now: datetime, expires_at: datetime
+    ) -> None:
         with self._engine.begin() as conn:
             conn.execute(
                 sa.update(t.token_recuperacion)
-                .where(t.token_recuperacion.c.administrador_id == admin_id,
-                       t.token_recuperacion.c.usado_en.is_(None), t.token_recuperacion.c.invalidado_en.is_(None))
+                .where(
+                    t.token_recuperacion.c.administrador_id == admin_id,
+                    t.token_recuperacion.c.usado_en.is_(None),
+                    t.token_recuperacion.c.invalidado_en.is_(None),
+                )
                 .values(invalidado_en=_utc(now))  # uno nuevo invalida los anteriores
             )
             conn.execute(
                 sa.insert(t.token_recuperacion).values(
-                    administrador_id=admin_id, token_hash=token_hash, creado_en=_utc(now), vence_en=_utc(expires_at)
+                    administrador_id=admin_id,
+                    token_hash=token_hash,
+                    creado_en=_utc(now),
+                    vence_en=_utc(expires_at),
                 )
             )
 
     def get_recovery_token(self, token_hash: str) -> RecoveryToken | None:
         with self._engine.connect() as conn:
             row = conn.execute(
-                sa.select(t.token_recuperacion).where(t.token_recuperacion.c.token_hash == token_hash)
+                sa.select(t.token_recuperacion).where(
+                    t.token_recuperacion.c.token_hash == token_hash
+                )
             ).first()
         if not row:
             return None
         return RecoveryToken(
-            row.id, row.administrador_id, _aware(row.creado_en), _aware(row.vence_en),
-            _aware(row.usado_en), _aware(row.invalidado_en),
+            row.id,
+            row.administrador_id,
+            _aware(row.creado_en),
+            _aware(row.vence_en),
+            _aware(row.usado_en),
+            _aware(row.invalidado_en),
         )
 
     def use_recovery_token(self, token_id: int, now: datetime) -> bool:
@@ -184,8 +235,11 @@ class AdminStore:
         with self._engine.begin() as conn:
             result = conn.execute(
                 sa.update(t.token_recuperacion)
-                .where(t.token_recuperacion.c.id == token_id, t.token_recuperacion.c.usado_en.is_(None),
-                       t.token_recuperacion.c.invalidado_en.is_(None))
+                .where(
+                    t.token_recuperacion.c.id == token_id,
+                    t.token_recuperacion.c.usado_en.is_(None),
+                    t.token_recuperacion.c.invalidado_en.is_(None),
+                )
                 .values(usado_en=_utc(now))
             )
         return result.rowcount == 1
@@ -194,8 +248,10 @@ class AdminStore:
         with self._engine.connect() as conn:
             rows = conn.execute(
                 sa.select(t.token_recuperacion.c.creado_en)
-                .where(t.token_recuperacion.c.administrador_id == admin_id,
-                       t.token_recuperacion.c.creado_en > _utc(since))
+                .where(
+                    t.token_recuperacion.c.administrador_id == admin_id,
+                    t.token_recuperacion.c.creado_en > _utc(since),
+                )
                 .order_by(t.token_recuperacion.c.creado_en)
             ).all()
         return [_aware(r[0]) for r in rows]
