@@ -11,6 +11,8 @@ interface AuthState {
   unseen: number;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Actualiza los datos mostrados (por ejemplo, tras editar el nombre). */
+  setAdmin: (admin: Admin) => void;
   refreshUnseen: () => void;
 }
 
@@ -62,7 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   return (
-    <AuthContext.Provider value={{ admin, loading, unseen, login, logout, refreshUnseen }}>
+    <AuthContext.Provider value={{ admin, loading, unseen, login, logout, setAdmin, refreshUnseen }}>
       {children}
     </AuthContext.Provider>
   );

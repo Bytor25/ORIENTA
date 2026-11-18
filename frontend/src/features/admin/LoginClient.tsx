@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminApiError } from "@/api/admin";
 import { Card } from "@/components/ui/card";
@@ -49,6 +50,10 @@ export function LoginClient() {
             {busy ? "Ingresando…" : "Ingresar"}
           </Button>
         </form>
+        <div className="mt-4 flex flex-col gap-1 text-sm">
+          <Link href="/recover" className="text-leaf hover:underline">¿Olvidó su contraseña?</Link>
+          <Link href="/" className="text-slate-500 hover:underline">Volver al mapa</Link>
+        </div>
       </Card>
     </div>
   );

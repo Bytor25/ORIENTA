@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Cpu, FileJson, Leaf, LogIn, LogOut, Map, RadioTower, Settings2, SlidersHorizontal } from "lucide-react";
+import { Bell, Cpu, FileJson, Leaf, LogIn, LogOut, Map, RadioTower, Settings2, SlidersHorizontal, UserRound } from "lucide-react";
 import { useAuth } from "@/features/admin/AuthProvider";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +22,7 @@ const adminLinks = [
   { href: "/admin/sensors", label: "Catálogo de sensores", icon: Cpu },
   { href: "/admin/formats", label: "Formatos MQTT", icon: FileJson },
   { href: "/admin/config", label: "Configuración", icon: SlidersHorizontal },
+  { href: "/admin/profile", label: "Mi perfil", icon: UserRound },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

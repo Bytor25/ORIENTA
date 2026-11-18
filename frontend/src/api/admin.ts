@@ -49,7 +49,7 @@ export const adminSend = <T,>(method: "POST" | "PUT" | "PATCH" | "DELETE", path:
 
 // -- tipos ------------------------------------------------------------------------------------
 
-export interface Admin { name: string; email: string }
+export interface Admin { name: string; email: string; role?: string }
 
 export type AdminStationState = "NoData" | "Active" | "Warning" | "Error" | "Inactive" | "Hidden" | "Deleted";
 
