@@ -1,136 +1,59 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  Activity,
-  Cloud,
-  Droplets,
-  RadioTower,
-  Thermometer,
-  TriangleAlert,
-  WifiOff,
-  Wind,
-} from "lucide-react";
-import { TimeSeriesChart } from "@/components/charts/TimeSeriesChart";
-import { StationCard } from "@/features/stations/components/StationCard";
+import dynamic from "next/dynamic";
+import { Activity, RadioTower, TriangleAlert, WifiOff } from "lucide-react";
+import { publicApi } from "@/api/services/public";
 import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
-import { measurementsApi } from "@/api/services/measurements";
-import { stationsApi } from "@/api/services/stations";
-import type { DashboardSummary, Measurement, Station } from "@/types";
+import { IndicativeNotice, StaleNotice } from "@/components/ui/IndicativeNotice";
+import { StationCard } from "@/features/stations/components/StationCard";
+import { stationTone } from "@/lib/status";
+import { useAutoRefresh } from "@/lib/useAutoRefresh";
+
+// Leaflet necesita el navegador: no se renderiza en el servidor.
+const StationMap = dynamic(() => import("@/features/map/components/StationMap"), {
+  ssr: false,
+  loading: () => <LoadingState label="Cargando mapa…" />,
+});
+
+const LEGEND = [
+  { label: "Sin alerta", color: "#10b981" },
+  { label: "Advertencia", color: "#f59e0b" },
+  { label: "Crítica", color: "#dc2626" },
+  { label: "Sin datos o sin conexión", color: "#94a3b8" },
+];
 
 export function DashboardClient() {
-  const [data, setData] = useState<{
-    summary: DashboardSummary;
-    stations: Station[];
-    history: Measurement[];
-  }>();
-  const [error, setError] = useState("");
+  const { data: stations, error, stale, hasData } = useAutoRefresh((signal) => publicApi.stations(signal));
 
-  useEffect(() => {
-    const controller = new AbortController();
+  if (!hasData && error) return <ErrorState message={error} />;
+  if (!stations) return <LoadingState label="Sincronizando estaciones…" />;
 
-    Promise.all([
-      stationsApi.summary(controller.signal),
-      stationsApi.list(controller.signal),
-    ])
-      .then(async ([summary, stations]) => ({
-        summary,
-        stations,
-        history: stations[0]
-          ? await measurementsApi.history(
-              stations[0].id,
-              "24h",
-              controller.signal,
-            )
-          : [],
-      }))
-      .then(setData)
-      .catch((e: Error) => {
-        if (e.name !== "AbortError") setError(e.message);
-      });
-
-    return () => controller.abort();
-  }, []);
-
-  if (error) return <ErrorState message={error} />;
-  if (!data) return <LoadingState label="Sincronizando estaciones..." />;
-
-  const { summary, stations, history } = data;
-
-  const status = [
-    {
-      label: "Total",
-      value: summary.total_stations,
-      icon: RadioTower,
-      color: "text-slate-700 bg-slate-100",
-    },
-    {
-      label: "Activas",
-      value: summary.active_stations,
-      icon: Activity,
-      color: "text-emerald-700 bg-emerald-100",
-    },
-    {
-      label: "Advertencia",
-      value: summary.warning_stations,
-      icon: TriangleAlert,
-      color: "text-amber-700 bg-amber-100",
-    },
-    {
-      label: "Offline",
-      value: summary.offline_stations,
-      icon: WifiOff,
-      color: "text-rose-700 bg-rose-100",
-    },
-  ];
-
-  const metrics = [
-    {
-      label: "Temperatura",
-      value: summary.average_temperature,
-      unit: "degC",
-      icon: Thermometer,
-    },
-    {
-      label: "Humedad",
-      value: summary.average_humidity,
-      unit: "%",
-      icon: Droplets,
-    },
-    { label: "CO2", value: summary.average_co2, unit: "ppm", icon: Cloud },
-    {
-      label: "PM2.5",
-      value: summary.average_pm25,
-      unit: "ug/m3",
-      icon: Wind,
-    },
-    {
-      label: "PM10",
-      value: summary.average_pm10,
-      unit: "ug/m3",
-      icon: Wind,
-    },
+  const muted = stations.filter((s) => stationTone(s.state, s.alert_level).muted).length;
+  const inAlert = stations.filter((s) => !stationTone(s.state, s.alert_level).muted && s.alert_level !== "Ninguno");
+  const counts = [
+    { label: "Estaciones", value: stations.length, icon: RadioTower, color: "text-slate-700 bg-slate-100" },
+    { label: "Sin alerta", value: stations.length - muted - inAlert.length, icon: Activity, color: "text-emerald-700 bg-emerald-100" },
+    { label: "En alerta", value: inAlert.length, icon: TriangleAlert, color: "text-amber-700 bg-amber-100" },
+    { label: "Sin datos o sin conexión", value: muted, icon: WifiOff, color: "text-slate-600 bg-slate-100" },
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <section>
-        <p className="text-sm font-semibold text-leaf">CENTRO DE MONITOREO</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
-          Panorama ambiental
-        </h1>
+        <p className="text-sm font-semibold text-leaf">CALIDAD DEL AIRE · RIONEGRO</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Mapa de estaciones</h1>
         <p className="mt-2 max-w-2xl text-slate-500">
-          Estado operativo y condiciones ambientales de la red en tiempo real.
+          Cada punto es una estación; su color indica el nivel de alerta de sus variables.
         </p>
       </section>
 
+      <StaleNotice show={stale} />
+
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {status.map(({ label, value, icon: Icon, color }) => (
+        {counts.map(({ label, value, icon: Icon, color }) => (
           <Card key={label} className="flex items-center gap-4 p-4">
-            <span
-              className={`grid h-10 w-10 place-items-center rounded-xl ${color}`}
-            >
+            <span className={`grid h-10 w-10 place-items-center rounded-xl ${color}`}>
               <Icon size={19} />
             </span>
             <div>
@@ -141,41 +64,34 @@ export function DashboardClient() {
         ))}
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {metrics.map(({ label, value, unit, icon: Icon }) => (
-          <Card key={label} className="p-4">
-            <div className="flex items-center gap-2 text-slate-400">
-              <Icon size={17} />
-              <span className="text-xs font-medium">{label}</span>
-            </div>
-            <p className="mt-3 text-2xl font-bold">
-              {value ?? "-"}{" "}
-              <small className="text-xs font-medium text-slate-400">{unit}</small>
-            </p>
-          </Card>
-        ))}
-      </section>
+      {stations.length === 0 ? (
+        <EmptyState message="Aún no hay estaciones registradas" />
+      ) : (
+        <>
+          <StationMap stations={stations} />
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600" aria-label="Leyenda del mapa">
+            {LEGEND.map((item) => (
+              <li key={item.label} className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-full" style={{ background: item.color }} />
+                {item.label}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
-      <section className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <Card>
-          <div className="mb-4">
-            <h2 className="font-bold">Tendencia de las ultimas 24 horas</h2>
-            <p className="text-sm text-slate-400">{stations[0]?.name}</p>
+      <IndicativeNotice />
+
+      {inAlert.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-bold">Estaciones en alerta</h2>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {inAlert.map((station) => (
+              <StationCard key={station.code} station={station} />
+            ))}
           </div>
-          {history.length ? (
-            <TimeSeriesChart data={history} compact />
-          ) : (
-            <EmptyState message="No hay mediciones historicas" />
-          )}
-        </Card>
-
-        <div className="space-y-3">
-          <h2 className="font-bold">Estado de la red</h2>
-          {stations.slice(0, 3).map((station) => (
-            <StationCard station={station} key={station.id} />
-          ))}
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

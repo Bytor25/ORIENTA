@@ -1,0 +1,6 @@
+{
+  "v": 1,
+  "station": "est-001",
+  "ts": "2026-11-18 14:30:00",
+  "sensors": { "am2305b": { "temperature": 22.0, "humidity": 70.5 } }
+}

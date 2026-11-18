@@ -58,3 +58,15 @@ class ExternalServiceError(AppBaseException):
 
     def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
         super().__init__(message, status_code=502, details=details)
+
+
+class TooManyAttemptsError(AppBaseException):
+    """Demasiados intentos de inicio de sesión (RQ-05): responde 429 con ``Retry-After``."""
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        minutes = max(1, -(-retry_after_seconds // 60))
+        super().__init__(
+            f"Demasiados intentos fallidos. Intente de nuevo en {minutes} minuto{'s' if minutes != 1 else ''}.",
+            status_code=429,
+        )
+        self.retry_after_seconds = retry_after_seconds

@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "station": "casera-07",
+  "ts": "2026-11-18T14:31:00Z",
+  "sensors": {
+    "am2305b": { "temperature": 22.0, "humidity": 70.5 }
+  }
+}

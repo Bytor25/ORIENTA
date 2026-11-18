@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.config.settings import get_settings
+from app.core.exceptions import AppBaseException
 
 settings = get_settings()
 app = FastAPI(
@@ -35,3 +36,12 @@ async def validation_exception_handler(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={"detail": "Invalid request", "errors": exc.errors()},
     )
+
+
+@app.exception_handler(AppBaseException)
+async def app_exception_handler(request: Request, exc: AppBaseException) -> JSONResponse:
+    content: dict = {"detail": exc.message}
+    if exc.details:
+        content["errors"] = exc.details
+    headers = {"Retry-After": str(exc.retry_after_seconds)} if hasattr(exc, "retry_after_seconds") else None
+    return JSONResponse(status_code=exc.status_code, content=content, headers=headers)

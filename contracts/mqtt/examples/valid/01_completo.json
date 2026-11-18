@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "station": "est-001",
+  "ts": "2026-11-18T14:30:00Z",
+  "sensors": {
+    "winsen": {
+      "temperature": 24.1,
+      "humidity": 61.2,
+      "co2": 612,
+      "co": 0.4,
+      "o3": 0.02,
+      "ch2o": 0.01,
+      "no2": 0.03,
+      "tvoc": 0.12,
+      "pm10": 14,
+      "pm25": 9,
+      "pm1": 6
+    },
+    "honeywell": { "pm10": 13, "pm25": 8, "pm1": 5 },
+    "am2305b": { "temperature": 24.3, "humidity": 60.8 }
+  }
+}
