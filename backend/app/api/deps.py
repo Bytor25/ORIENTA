@@ -1,0 +1,196 @@
+"""Dependencias de la API de administración: base de datos, servicios y control de rol."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+from typing import Annotated
+
+import sqlalchemy as sa
+from fastapi import Depends, Header, HTTPException, Request, status
+
+from app.alerts.repository import SqlAlertRepository
+from app.alerts.service import AlertService
+from app.auth.attempts import LoginAttempts, LoginLimits
+from app.auth.service import AdminPrincipal, AuthService
+from app.catalog.repository import SqlCatalogRepository
+from app.catalog.service import CatalogService, SensorAssignmentService
+from app.formats.repository import SqlFormatRepository
+from app.formats.service import FormatService
+from app.auth.store import AdminStore
+from app.config.settings import Settings, get_settings
+from app.core.exceptions import ForbiddenError, UnauthorizedError
+from app.db.store import SqlStore, create_engine_from_url
+from app.public.repository import SqlPublicRepository
+from app.public.service import PublicService
+from app.stations.broker import BrokerAdmin, LocalBrokerAdmin
+from app.stations.dynsec import DynsecBrokerAdmin, MqttDynsecTransport
+from app.stations.geocoding import Geocoder, NominatimGeocoder
+from app.stations.models import AreaBounds
+from app.stations.repository import SqlStationRepository
+from app.stations.service import StationAdminService
+from app.system_config.repository import SqlConfigRepository
+from app.system_config.service import ConfigService
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+@lru_cache
+def _engine_for(url: str) -> sa.Engine:
+    return create_engine_from_url(url)
+
+
+def get_engine(settings: Annotated[Settings, Depends(get_settings)]) -> sa.Engine:
+    url = settings.database_url.get_secret_value()
+    if not url:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "La base de datos no está configurada (DATABASE_URL)")
+    return _engine_for(url)
+
+
+EngineDep = Annotated[sa.Engine, Depends(get_engine)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+def get_auth_service(engine: EngineDep, settings: SettingsDep) -> AuthService:
+    return AuthService(
+        AdminStore(engine),
+        session_ttl=timedelta(hours=settings.session_ttl_hours),
+        idle_timeout=timedelta(minutes=settings.session_idle_minutes),
+        attempts=LoginAttempts(
+            engine,
+            LoginLimits(
+                settings.login_max_failures_account, settings.login_max_failures_ip,
+                timedelta(minutes=settings.login_window_minutes), timedelta(minutes=settings.login_max_lock_minutes),
+            ),
+        ),
+    )
+
+
+AuthDep = Annotated[AuthService, Depends(get_auth_service)]
+
+
+@lru_cache
+def _dynsec_for(host: str, port: int, username: str, password: str, use_tls: bool, ca_file: str, acl: str) -> BrokerAdmin:
+    transport = MqttDynsecTransport(host, port, username, password, use_tls=use_tls, ca_file=ca_file or None)
+    return DynsecBrokerAdmin(transport, publish_acl=acl)
+
+
+def get_broker_admin(settings: Annotated[Settings, Depends(get_settings)]) -> BrokerAdmin:
+    """``local`` (desarrollo, sin bróker) o ``dynsec`` (Mosquitto con dynamic security)."""
+    if settings.broker_admin == "dynsec":
+        if not settings.broker_admin_host:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "BROKER_ADMIN_HOST no está configurado")
+        return _dynsec_for(
+            settings.broker_admin_host, settings.broker_admin_port, settings.broker_admin_username,
+            settings.broker_admin_password.get_secret_value(), settings.broker_admin_use_tls,
+            settings.broker_admin_ca_file, settings.broker_dynsec_publish_acl,
+        )
+    return LocalBrokerAdmin()
+
+
+@lru_cache
+def _geocoder_for(base_url: str, user_agent: str) -> Geocoder:
+    return NominatimGeocoder(base_url=base_url, user_agent=user_agent)
+
+
+def get_geocoder(settings: SettingsDep) -> Geocoder:
+    return _geocoder_for(settings.geocoder_base_url, settings.geocoder_user_agent)
+
+
+GeocoderDep = Annotated[Geocoder, Depends(get_geocoder)]
+
+
+def get_station_service(
+    engine: EngineDep,
+    auth: AuthDep,
+    settings: SettingsDep,
+    broker: Annotated[BrokerAdmin, Depends(get_broker_admin)],
+) -> StationAdminService:
+    return StationAdminService(
+        SqlStationRepository(engine),
+        broker,
+        SqlStore(engine),
+        auth,
+        area=AreaBounds(
+            settings.area_lat_min, settings.area_lat_max, settings.area_lon_min, settings.area_lon_max
+        ),
+    )
+
+
+StationServiceDep = Annotated[StationAdminService, Depends(get_station_service)]
+
+
+def get_catalog_service(engine: EngineDep) -> CatalogService:
+    return CatalogService(SqlCatalogRepository(engine))
+
+
+CatalogServiceDep = Annotated[CatalogService, Depends(get_catalog_service)]
+
+
+def get_assignment_service(engine: EngineDep) -> SensorAssignmentService:
+    return SensorAssignmentService(SqlCatalogRepository(engine), SqlStationRepository(engine), SqlStore(engine))
+
+
+AssignmentServiceDep = Annotated[SensorAssignmentService, Depends(get_assignment_service)]
+
+
+def get_format_service(engine: EngineDep) -> FormatService:
+    return FormatService(SqlFormatRepository(engine), SqlCatalogRepository(engine), SqlStationRepository(engine))
+
+
+FormatServiceDep = Annotated[FormatService, Depends(get_format_service)]
+
+
+def get_alert_service(engine: EngineDep) -> AlertService:
+    return AlertService(SqlAlertRepository(engine))
+
+
+AlertServiceDep = Annotated[AlertService, Depends(get_alert_service)]
+
+
+def get_config_service(engine: EngineDep) -> ConfigService:
+    return ConfigService(SqlConfigRepository(engine), SqlStationRepository(engine))
+
+
+ConfigServiceDep = Annotated[ConfigService, Depends(get_config_service)]
+
+
+def require_admin(
+    request: Request,
+    auth: AuthDep,
+    settings: SettingsDep,
+    x_requested_with: Annotated[
+        str | None,
+        Header(
+            description="Obligatorio en las acciones que cambian datos (protección contra solicitudes "
+            "falsificadas, CSRF). Escriba cualquier valor, por ejemplo: docs"
+        ),
+    ] = None,
+) -> AdminPrincipal:
+    """Exige una sesión de administrador en el servidor (RNF-03, RN-06, RQ-01).
+
+    En las acciones que cambian datos exige además el encabezado ``X-Requested-With``: un
+    formulario de otro sitio no puede enviarlo, lo que complementa ``SameSite`` contra solicitudes
+    falsificadas (CSRF). Está declarado como parámetro para que aparezca en ``/docs``.
+    """
+    principal = auth.authenticate(request.cookies.get(settings.session_cookie_name))
+    if principal is None:
+        raise UnauthorizedError("Inicie sesión como administrador")
+    if request.method not in SAFE_METHODS and not x_requested_with:
+        raise ForbiddenError("Falta el encabezado X-Requested-With")
+    return principal
+
+
+AdminDep = Annotated[AdminPrincipal, Depends(require_admin)]
+
+
+def get_clock():
+    """Reloj de la consulta pública; las pruebas lo reemplazan por uno fijo."""
+    return lambda: datetime.now(timezone.utc)
+
+
+def get_public_service(engine: EngineDep, clock: Annotated[object, Depends(get_clock)]) -> PublicService:
+    return PublicService(SqlPublicRepository(engine), clock)
+
+
+PublicServiceDep = Annotated[PublicService, Depends(get_public_service)]
