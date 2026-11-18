@@ -62,6 +62,19 @@ class Settings(BaseSettings):
     login_window_minutes: int = 15
     login_max_lock_minutes: int = 30
 
+    # Correo (PC-07 abierto). "log" = modo desarrollo: escribe el mensaje en el registro y no envía nada.
+    email_backend: str = "log"  # log o smtp
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
+    public_base_url: str = "http://localhost:3000"  # para armar los enlaces de los correos
+    # Recuperación de contraseña (PA-29): valores propuestos
+    recovery_link_minutes: int = 30
+    recovery_resend_wait_seconds: int = 60
+    recovery_max_per_hour: int = 5
+
     # Dirección <-> coordenadas (PA-45 sigue abierto: por defecto Nominatim de OpenStreetMap)
     geocoder_base_url: str = "https://nominatim.openstreetmap.org"
     geocoder_user_agent: str = "idi-fr-05-platform/0.1"

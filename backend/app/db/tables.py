@@ -162,7 +162,7 @@ administrador = sa.Table(
     sa.Column("id", sa.Uuid, primary_key=True),
     sa.Column("nombre", sa.String(128), nullable=False),
     sa.Column("correo", sa.String(254), nullable=False, unique=True),  # normalizado: minúsculas, sin espacios (RQ-57)
-    sa.Column("hash_contrasena", sa.Text, nullable=False),  # Argon2id (RNF-07)
+    sa.Column("hash_contrasena", sa.Text, nullable=True),  # Argon2id (RNF-07); NULL en cuentas eliminadas (RN-20)
     sa.Column("hash_contrasena_anterior", sa.Text, nullable=True),  # RN-07
     sa.Column("estado", sa.String(16), nullable=False, server_default="New"),
     sa.Column("creado_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
@@ -171,6 +171,21 @@ administrador = sa.Table(
     sa.Column("eliminado_por", sa.Uuid, nullable=True),
     sa.CheckConstraint("estado IN ('" + "','".join(ADMIN_STATES) + "')", name="ck_administrador_estado"),
 )
+
+# Enlaces de recuperación de contraseña (V-10). Solo se guarda el SHA-256 del token; vence, se usa
+# una vez y uno nuevo invalida los anteriores (RF-92, RF-93).
+token_recuperacion = sa.Table(
+    "token_recuperacion",
+    metadata,
+    sa.Column("id", sa.BigInteger().with_variant(sa.Integer, "sqlite"), primary_key=True, autoincrement=True),
+    sa.Column("administrador_id", sa.Uuid, sa.ForeignKey("administrador.id"), nullable=False),
+    sa.Column("token_hash", sa.String(64), nullable=False, unique=True),
+    sa.Column("creado_en", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("vence_en", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("usado_en", sa.DateTime(timezone=True), nullable=True),
+    sa.Column("invalidado_en", sa.DateTime(timezone=True), nullable=True),
+)
+sa.Index("ix_token_recuperacion_admin", token_recuperacion.c.administrador_id, token_recuperacion.c.creado_en)
 
 # Sesión en el servidor: se puede invalidar al cerrar sesión (RQ-07, RQ-48).
 sesion = sa.Table(

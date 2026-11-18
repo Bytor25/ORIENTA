@@ -26,8 +26,18 @@ class AdminRecord:
     id: uuid.UUID
     name: str
     email: str
-    password_hash: str
+    password_hash: str | None  # None en cuentas eliminadas
     state: str  # New, Active o Deleted
+
+
+@dataclass(frozen=True)
+class RecoveryToken:
+    id: int
+    admin_id: uuid.UUID
+    created_at: datetime
+    expires_at: datetime
+    used_at: datetime | None
+    invalidated_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -117,3 +127,75 @@ class AdminStore:
                 .where(t.sesion.c.administrador_id == admin_id, t.sesion.c.revocada_en.is_(None))
                 .values(revocada_en=_utc(now))
             )
+
+    # -- cuenta ---------------------------------------------------------------
+
+    def set_password(self, admin_id: uuid.UUID, new_hash: str, previous_hash: str | None) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(
+                sa.update(t.administrador).where(t.administrador.c.id == admin_id)
+                .values(hash_contrasena=new_hash, hash_contrasena_anterior=previous_hash)
+            )
+
+    def set_name(self, admin_id: uuid.UUID, name: str) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(sa.update(t.administrador).where(t.administrador.c.id == admin_id).values(nombre=name))
+
+    def anonymize(self, admin_id: uuid.UUID, now: datetime, name: str, fake_email: str) -> None:
+        """Eliminación de cuenta (RN-20): se conserva el ID; nombre, correo y contraseña se reemplazan."""
+        with self._engine.begin() as conn:
+            conn.execute(
+                sa.update(t.administrador).where(t.administrador.c.id == admin_id).values(
+                    estado="Deleted", nombre=name, correo=fake_email, hash_contrasena=None,
+                    hash_contrasena_anterior=None, eliminado_en=_utc(now), eliminado_por=admin_id,
+                )
+            )
+
+    # -- recuperación de contraseña -------------------------------------------------
+
+    def create_recovery_token(self, admin_id: uuid.UUID, token_hash: str, now: datetime, expires_at: datetime) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(
+                sa.update(t.token_recuperacion)
+                .where(t.token_recuperacion.c.administrador_id == admin_id,
+                       t.token_recuperacion.c.usado_en.is_(None), t.token_recuperacion.c.invalidado_en.is_(None))
+                .values(invalidado_en=_utc(now))  # uno nuevo invalida los anteriores
+            )
+            conn.execute(
+                sa.insert(t.token_recuperacion).values(
+                    administrador_id=admin_id, token_hash=token_hash, creado_en=_utc(now), vence_en=_utc(expires_at)
+                )
+            )
+
+    def get_recovery_token(self, token_hash: str) -> RecoveryToken | None:
+        with self._engine.connect() as conn:
+            row = conn.execute(
+                sa.select(t.token_recuperacion).where(t.token_recuperacion.c.token_hash == token_hash)
+            ).first()
+        if not row:
+            return None
+        return RecoveryToken(
+            row.id, row.administrador_id, _aware(row.creado_en), _aware(row.vence_en),
+            _aware(row.usado_en), _aware(row.invalidado_en),
+        )
+
+    def use_recovery_token(self, token_id: int, now: datetime) -> bool:
+        """Marca el enlace como usado. False si ya lo estaba (evita usarlo dos veces a la vez)."""
+        with self._engine.begin() as conn:
+            result = conn.execute(
+                sa.update(t.token_recuperacion)
+                .where(t.token_recuperacion.c.id == token_id, t.token_recuperacion.c.usado_en.is_(None),
+                       t.token_recuperacion.c.invalidado_en.is_(None))
+                .values(usado_en=_utc(now))
+            )
+        return result.rowcount == 1
+
+    def recovery_requests_since(self, admin_id: uuid.UUID, since: datetime) -> list[datetime]:
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                sa.select(t.token_recuperacion.c.creado_en)
+                .where(t.token_recuperacion.c.administrador_id == admin_id,
+                       t.token_recuperacion.c.creado_en > _utc(since))
+                .order_by(t.token_recuperacion.c.creado_en)
+            ).all()
+        return [_aware(r[0]) for r in rows]

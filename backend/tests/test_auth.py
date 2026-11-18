@@ -166,7 +166,7 @@ def test_verify_password(auth_service, admin):
 def test_login_sets_a_httponly_samesite_cookie(api, admin):
     response = api.post("/api/v1/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
     assert response.status_code == 200
-    assert response.json() == {"name": "Ana Pérez", "email": ADMIN_EMAIL}
+    assert response.json() == {"name": "Ana Pérez", "email": ADMIN_EMAIL, "role": "admin"}
     cookie = response.headers["set-cookie"].lower()
     assert "idi_session=" in cookie
     assert "httponly" in cookie

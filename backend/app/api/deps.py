@@ -11,7 +11,9 @@ from fastapi import Depends, Header, HTTPException, Request, status
 
 from app.alerts.repository import SqlAlertRepository
 from app.alerts.service import AlertService
+from app.auth.accounts import AccountService, RecoveryPolicy
 from app.auth.attempts import LoginAttempts, LoginLimits
+from app.auth.mail import EmailSender, LogEmailSender, SmtpEmailSender
 from app.auth.service import AdminPrincipal, AuthService
 from app.catalog.repository import SqlCatalogRepository
 from app.catalog.service import CatalogService, SensorAssignmentService
@@ -67,6 +69,34 @@ def get_auth_service(engine: EngineDep, settings: SettingsDep) -> AuthService:
 
 
 AuthDep = Annotated[AuthService, Depends(get_auth_service)]
+
+_log_mailer = LogEmailSender()
+
+
+def get_mailer(settings: Annotated[Settings, Depends(get_settings)]) -> EmailSender:
+    if settings.email_backend == "smtp":
+        if not settings.smtp_host or not settings.smtp_from:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "SMTP_HOST y SMTP_FROM no están configurados")
+        return SmtpEmailSender(
+            settings.smtp_host, settings.smtp_port, settings.smtp_username,
+            settings.smtp_password.get_secret_value(), settings.smtp_from,
+        )
+    return _log_mailer
+
+
+def get_account_service(
+    engine: EngineDep, auth: AuthDep, settings: SettingsDep, mailer: Annotated[EmailSender, Depends(get_mailer)]
+) -> AccountService:
+    return AccountService(
+        AdminStore(engine), auth, mailer, settings.public_base_url,
+        RecoveryPolicy(
+            timedelta(minutes=settings.recovery_link_minutes),
+            timedelta(seconds=settings.recovery_resend_wait_seconds), settings.recovery_max_per_hour,
+        ),
+    )
+
+
+AccountDep = Annotated[AccountService, Depends(get_account_service)]
 
 
 @lru_cache

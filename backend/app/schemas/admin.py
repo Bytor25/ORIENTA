@@ -19,6 +19,35 @@ class LoginRequest(BaseModel):
 class AdminOut(BaseModel):
     name: str
     email: str
+    role: str = "admin"
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(default="", max_length=256)
+    new_password: str = Field(default="", max_length=256)
+
+
+class ForgotPasswordIn(BaseModel):
+    email: str = Field(default="", max_length=254)
+
+
+class ResetPasswordIn(BaseModel):
+    token: str = Field(default="", max_length=200)
+    new_password: str = Field(default="", max_length=256)
+
+
+class ProfileIn(BaseModel):
+    name: str = Field(default="", max_length=300)
+
+
+class DeleteAccountIn(BaseModel):
+    password: str = Field(default="", max_length=256)
+
+
+class RegisterAdminIn(BaseModel):
+    name: str = Field(default="", max_length=300)
+    email: str = Field(default="", max_length=254)
+    password: str = Field(default="", max_length=256)
 
 
 class StationOut(BaseModel):

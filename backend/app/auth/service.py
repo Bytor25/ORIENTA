@@ -83,7 +83,7 @@ class AuthService:
                 raise TooManyAttemptsError(int(wait.total_seconds()) + 1)
         admin = self._store.get_by_email(email)
         # Se verifica siempre (con un hash ficticio si no existe) para igualar tiempos.
-        valid = passwords.verify_password(admin.password_hash if admin else passwords.DUMMY_HASH, password)
+        valid = passwords.verify_password((admin.password_hash if admin else None) or passwords.DUMMY_HASH, password)
         if admin is None or not valid or admin.state != "Active":
             if self._attempts:
                 self._attempts.record_failure(email, ip)
