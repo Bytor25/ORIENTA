@@ -86,3 +86,10 @@ y motivo. Detalle: `docs/arquitectura/f2_7_estaciones_eliminadas.md`.
 
 Los routers solo manejan HTTP; los servicios contienen la lógica de aplicación
 y los providers aíslan la procedencia de los datos. Ejecuta pruebas con `pytest`.
+
+## Calidad y pruebas
+
+Antes de abrir un PR: `python scripts/ci_local.py` (desde la raíz) ejecuta los mismos pasos del pipeline
+(secretos, Ruff, migraciones, pruebas con cobertura, simulador y frontend). Detalle y configuración de
+Azure DevOps en `docs/gestion/integracion_continua.md`. Dependencias de desarrollo:
+`pip install -r backend/requirements-dev.txt`.

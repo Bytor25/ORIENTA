@@ -1,0 +1,159 @@
+# Integración continua (HU-3.7.1). Verifica backend, simulador y frontend.
+#
+# Cómo se ejecuta:
+#   - En cada PR hacia develop o main: lo dispara la política de rama "Build validation" de Azure Repos
+#     (en Azure Repos Git el bloque `pr:` de este archivo NO se usa). Ver docs/gestion/integracion_continua.md.
+#   - En cada push a develop o main (la base del despliegue a `pruebas`, HU-3.7.3).
+#
+# Los mismos pasos corren en la máquina de cada desarrollador con:  python scripts/ci_local.py
+# No hay secretos en este archivo: los valores sensibles van en el variable group `plataforma-comun`.
+
+name: $(Date:yyyyMMdd)$(Rev:.r)
+
+trigger:
+  branches:
+    include:
+      - develop
+      - main
+
+pr: none
+
+variables:
+  - group: plataforma-comun
+  - name: PYTHON_VERSION
+    value: "3.13"
+  - name: NODE_VERSION
+    value: "22.x"
+  - name: PIP_CACHE_DIR
+    value: $(Pipeline.Workspace)/.pip
+  - name: NPM_CONFIG_CACHE
+    value: $(Pipeline.Workspace)/.npm
+  - name: NEXT_TELEMETRY_DISABLED
+    value: "1"
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: Verificacion
+    displayName: Verificación
+    jobs:
+      # ---------------------------------------------------------------- Calidad de todo el repositorio
+      - job: Calidad
+        displayName: Calidad (secretos, Ruff)
+        timeoutInMinutes: 15
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: $(PYTHON_VERSION)
+          - task: Cache@2
+            inputs:
+              key: 'pip | "$(Agent.OS)" | backend/requirements-dev.txt'
+              path: $(PIP_CACHE_DIR)
+          - script: python -m pip install ruff==0.17.5
+            displayName: Instalar Ruff
+          - script: python scripts/check_secrets.py
+            displayName: Buscar secretos en el repositorio
+          - script: ruff check .
+            displayName: Ruff - linter
+          - script: ruff format --check .
+            displayName: Ruff - formato
+
+      # ---------------------------------------------------------------- Backend
+      - job: Backend
+        displayName: Backend (migraciones y pruebas)
+        timeoutInMinutes: 20
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: $(PYTHON_VERSION)
+          - task: Cache@2
+            inputs:
+              key: 'pip | "$(Agent.OS)" | backend/requirements-dev.txt'
+              path: $(PIP_CACHE_DIR)
+          - script: python -m pip install -r backend/requirements-dev.txt
+            displayName: Instalar dependencias
+          # Las migraciones suben, coinciden con las tablas del código y bajan.
+          - script: |
+              python -m alembic upgrade head
+              python -m alembic check
+              python -m alembic downgrade base
+            displayName: Migraciones (subir, comprobar y bajar)
+            workingDirectory: backend
+            env:
+              DATABASE_URL: sqlite:///ci_migraciones.db
+          # Cobertura mínima 85 %: la norma pide 70 % y hoy es de 94 %.
+          - script: python -m pytest -q --junitxml=resultados-backend.xml --cov=app --cov-report=xml:coverage.xml --cov-fail-under=85
+            displayName: Pruebas del backend
+            workingDirectory: backend
+          - task: PublishTestResults@2
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: backend/resultados-backend.xml
+              testRunTitle: Backend
+          - task: PublishCodeCoverageResults@2
+            condition: succeededOrFailed()
+            inputs:
+              summaryFileLocation: backend/coverage.xml
+          # Informativo: avisa de vulnerabilidades conocidas sin bloquear (hay que revisarlas).
+          - script: python -m pip_audit -r backend/requirements.txt
+            displayName: Auditoría de dependencias de Python (informativa)
+            continueOnError: true
+
+      # ---------------------------------------------------------------- Simulador
+      - job: Simulador
+        displayName: Simulador (pruebas)
+        timeoutInMinutes: 10
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: $(PYTHON_VERSION)
+          - task: Cache@2
+            inputs:
+              key: 'pip | "$(Agent.OS)" | simulator/requirements-dev.txt'
+              path: $(PIP_CACHE_DIR)
+          - script: python -m pip install -r simulator/requirements-dev.txt
+            displayName: Instalar dependencias
+          - script: python -m pytest -q --junitxml=resultados-simulador.xml
+            displayName: Pruebas del simulador
+            workingDirectory: simulator
+          - task: PublishTestResults@2
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: simulator/resultados-simulador.xml
+              testRunTitle: Simulador
+
+      # ---------------------------------------------------------------- Frontend
+      - job: Frontend
+        displayName: Frontend (ESLint, Prettier, tipos y compilación)
+        timeoutInMinutes: 20
+        steps:
+          - task: NodeTool@0
+            inputs:
+              versionSpec: $(NODE_VERSION)
+          - task: Cache@2
+            inputs:
+              key: 'npm | "$(Agent.OS)" | frontend/package-lock.json'
+              path: $(NPM_CONFIG_CACHE)
+          - script: npm ci
+            displayName: Instalar dependencias
+            workingDirectory: frontend
+          - script: npm run lint
+            displayName: ESLint
+            workingDirectory: frontend
+          - script: npm run format:check
+            displayName: Prettier
+            workingDirectory: frontend
+          - script: npm run typecheck
+            displayName: Verificación de tipos (TypeScript)
+            workingDirectory: frontend
+          - script: npm run build
+            displayName: Compilar
+            workingDirectory: frontend
+          # Informativo: avisa de vulnerabilidades conocidas sin bloquear (hay que revisarlas).
+          - script: npm audit --audit-level=high
+            displayName: Auditoría de dependencias de npm (informativa)
+            workingDirectory: frontend
+            continueOnError: true

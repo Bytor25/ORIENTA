@@ -21,3 +21,9 @@ backend/dev.db
 
 # Archivos de descarga generados (temporales, 12 h)
 backend/var/
+
+# Generados por las pruebas y el pipeline
+.coverage
+coverage.xml
+resultados-*.xml
+ci_migraciones.db
