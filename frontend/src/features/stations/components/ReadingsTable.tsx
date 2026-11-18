@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { publicApi } from "@/api/services/public";
 import { Card } from "@/components/ui/card";
@@ -52,6 +53,14 @@ export function ReadingsTable({
     <Card className="overflow-hidden p-0">
       <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 p-5">
         <h2 className="mr-auto font-bold">Últimos registros</h2>
+        <Link
+          href={`/downloads?${new URLSearchParams(
+            Object.entries({ station: fixedStation ?? station, sensor, variable }).filter(([, v]) => v),
+          ).toString()}`}
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Generar archivo de descarga
+        </Link>
         <label className="text-xs text-slate-500">
           Cantidad
           <select className={select} value={limit} onChange={(e) => setLimit(Number(e.target.value))}>

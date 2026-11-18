@@ -1,7 +1,7 @@
 // Cliente de la API de administración. Usa la cookie de sesión (HttpOnly) y envía
 // X-Requested-With en las acciones que cambian datos (protección contra CSRF).
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
 export class AdminApiError extends Error {
   constructor(
@@ -133,4 +133,25 @@ export interface AlertList { items: AdminAlert[]; total: number; limit: number; 
 export interface AlertDetail extends AdminAlert {
   evidence_table: Record<string, unknown>[] | null;
   extra: Record<string, unknown> | null;
+}
+
+export type DownloadState = "Validating" | "Generating" | "Generated" | "Error" | "Canceled";
+export interface DownloadJob {
+  id: string;
+  state: DownloadState;
+  progress: number;
+  format: "csv" | "json";
+  can_cancel: boolean;
+  size_bytes: number | null;
+  filename: string | null;
+  expires_at: string | null;
+  expired: boolean;
+  error: string | null;
+}
+export interface DownloadConfig {
+  captcha_provider: string | null;
+  captcha_site_key: string | null;
+  max_range_days: number;
+  max_rows: number;
+  retention_hours: number;
 }

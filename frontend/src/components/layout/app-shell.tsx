@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Cpu, FileJson, Leaf, LogIn, LogOut, Map, RadioTower, Settings2, SlidersHorizontal, UserRound } from "lucide-react";
+import { Bell, Cpu, Download, FileJson, Leaf, LogIn, LogOut, Map, RadioTower, Settings2, SlidersHorizontal, UserRound } from "lucide-react";
 import { useAuth } from "@/features/admin/AuthProvider";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 const links = [
   { href: "/", label: "Mapa", icon: Map },
   { href: "/stations", label: "Estaciones", icon: RadioTower },
+  { href: "/downloads", label: "Descargas", icon: Download },
 ];
 
 // Correo de contacto del pie de página (C-10, PA-43): pendiente de definir por el equipo.
