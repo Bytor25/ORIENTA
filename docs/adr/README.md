@@ -30,8 +30,12 @@ Sustentados en [`analisis_comparativo_stack.md`](../arquitectura/analisis_compar
 | `ADR-0008` | Visualización con Recharts (reserva de ECharts) | Propuesta | `SPK-04` | [0008](0008-visualizacion-recharts.md) |
 | `ADR-0009` | Oracle *Always Free* con VPS de respaldo | Propuesta | `SPK-01` | [0009](0009-despliegue-oracle-always-free.md) |
 | `ADR-0010` | Cola de tareas sobre PostgreSQL | Propuesta | `SPK-05` | [0010](0010-tareas-en-segundo-plano.md) |
+| `ADR-0012` | Mapas con Leaflet y OpenStreetMap; geocodificación con Nominatim | Propuesta | Elegir proveedor de teselas para producción (`PA-45`) | [0012](0012-mapas-y-geocodificacion.md) |
+| `ADR-0013` | Autenticación con sesiones en el servidor y contraseñas Argon2id | Propuesta | `PA-29`, `PA-40`, `PA-48` | [0013](0013-autenticacion-y-sesiones.md) |
+| `ADR-0015` | Análisis estático y calidad en el pipeline (Ruff, ESLint, Prettier, detector de secretos) | Propuesta | Ejecutar el pipeline en Azure; decidir SonarQube | [0015](0015-analisis-estatico-y-calidad-en-el-pipeline.md) |
 | `ADR-0016` | Monolito modular con procesos separados | Propuesta | — | [0016](0016-monolito-modular.md) |
+| `ADR-0022` | Descargas en un hilo del servidor mientras llega el *worker* (desvío temporal de `ADR-0010`) | Propuesta | `SPK-05` | [0022](0022-descargas-con-hilo-del-servidor-mientras-llega-el-worker.md) |
 
 ## ADR pendientes de pasar a archivo
 
-`ADR-0011` (librerías de aprendizaje automático y exportación de modelos, `SPK-06`), `ADR-0012` (mapas y geocodificación, `SPK-07`), `ADR-0013` (autenticación y sesiones), `ADR-015` (análisis estático) y `ADR-017` (proveedor de correo): hoy están solo en la tabla del documento fundacional original (`documentos/context/documento_fundacional.md` §4.4). Se crea un archivo por cada uno al decidirse.
+`ADR-0011` (librerías de aprendizaje automático y exportación de modelos, `SPK-06`) y `ADR-0017` (proveedor de correo, `PC-07`): hoy están solo en la tabla del documento fundacional original (`docs/proyecto/context/documento_fundacional.md` §4.4). Se crea un archivo por cada uno al decidirse.
