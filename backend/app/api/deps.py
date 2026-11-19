@@ -59,20 +59,29 @@ EngineDep = Annotated[sa.Engine, Depends(get_engine)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
-def get_auth_service(engine: EngineDep, settings: SettingsDep) -> AuthService:
+def get_login_attempts(engine: EngineDep, settings: SettingsDep) -> LoginAttempts:
+    return LoginAttempts(
+        engine,
+        LoginLimits(
+            settings.login_max_failures_account,
+            settings.login_max_failures_ip,
+            timedelta(minutes=settings.login_window_minutes),
+            timedelta(minutes=settings.login_max_lock_minutes),
+        ),
+    )
+
+
+AttemptsDep = Annotated[LoginAttempts, Depends(get_login_attempts)]
+
+
+def get_auth_service(
+    engine: EngineDep, settings: SettingsDep, attempts: AttemptsDep
+) -> AuthService:
     return AuthService(
         AdminStore(engine),
         session_ttl=timedelta(hours=settings.session_ttl_hours),
         idle_timeout=timedelta(minutes=settings.session_idle_minutes),
-        attempts=LoginAttempts(
-            engine,
-            LoginLimits(
-                settings.login_max_failures_account,
-                settings.login_max_failures_ip,
-                timedelta(minutes=settings.login_window_minutes),
-                timedelta(minutes=settings.login_max_lock_minutes),
-            ),
-        ),
+        attempts=attempts,
     )
 
 
@@ -102,6 +111,7 @@ def get_account_service(
     auth: AuthDep,
     settings: SettingsDep,
     mailer: Annotated[EmailSender, Depends(get_mailer)],
+    attempts: AttemptsDep,
 ) -> AccountService:
     return AccountService(
         AdminStore(engine),
@@ -113,6 +123,7 @@ def get_account_service(
             timedelta(seconds=settings.recovery_resend_wait_seconds),
             settings.recovery_max_per_hour,
         ),
+        attempts=attempts,
     )
 
 

@@ -38,6 +38,7 @@ class LoginLimits:
     max_failures_ip: int = 20
     window: timedelta = timedelta(minutes=15)
     max_lock: timedelta = timedelta(minutes=30)
+    max_recovery_per_ip: int = 10  # solicitudes de recuperación por IP dentro de la ventana
 
 
 class LoginAttempts:
@@ -106,6 +107,68 @@ class LoginAttempts:
                 sa.delete(t.intento_login).where(
                     t.intento_login.c.tipo == "cuenta", t.intento_login.c.clave == _key(email)
                 )
+            )
+
+    # -- acciones sensibles con sesión (cambiar contraseña, eliminar cuenta) ---------------------
+    # Piden la contraseña actual: sin límite, una sesión robada serviría para adivinarla. Los
+    # fallos se cuentan por administrador (misma tabla, clave con prefijo) y alargan el bloqueo igual
+    # que en el inicio de sesión. Cambiar y eliminar comparten el contador: es la misma contraseña.
+
+    def sensitive_blocked_for(self, admin_id: object) -> timedelta:
+        now = self._now()
+        with self._engine.connect() as conn:
+            failures = self._failures(conn, "cuenta", _key(f"sensible:{admin_id}"), now)
+        return self._retry_after(failures, self._limits.max_failures_account, now)
+
+    def record_sensitive_failure(self, admin_id: object) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(
+                sa.insert(t.intento_login),
+                [
+                    {
+                        "tipo": "cuenta",
+                        "clave": _key(f"sensible:{admin_id}"),
+                        "ocurrido_en": _utc(self._now()),
+                    }
+                ],
+            )
+        log.warning(
+            "Contraseña actual incorrecta en una acción sensible (administrador %s)", admin_id
+        )
+
+    def clear_sensitive(self, admin_id: object) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(
+                sa.delete(t.intento_login).where(
+                    t.intento_login.c.tipo == "cuenta",
+                    t.intento_login.c.clave == _key(f"sensible:{admin_id}"),
+                )
+            )
+
+    # -- recuperación de contraseña por IP (V-10) ------------------------------------------------
+    # Cuenta todas las solicitudes, no solo las fallidas: la respuesta es siempre la misma.
+
+    def recovery_allowed(self, ip: str | None) -> bool:
+        if not ip:
+            return True
+        now = self._now()
+        with self._engine.connect() as conn:
+            count = len(self._failures(conn, "ip", _key(f"recuperar:{ip}"), now))
+        return count < self._limits.max_recovery_per_ip
+
+    def record_recovery_request(self, ip: str | None) -> None:
+        if not ip:
+            return
+        with self._engine.begin() as conn:
+            conn.execute(
+                sa.insert(t.intento_login),
+                [
+                    {
+                        "tipo": "ip",
+                        "clave": _key(f"recuperar:{ip}"),
+                        "ocurrido_en": _utc(self._now()),
+                    }
+                ],
             )
 
     def purge_old(self) -> int:

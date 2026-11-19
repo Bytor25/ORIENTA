@@ -28,8 +28,6 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | B-02 | Reescribir `diagnosticos.ino` leyendo las claves de un `secrets.h` ignorado por Git; el firmware con claves en texto plano no debe volver a un repositorio | Alta | JG, Elec |
 | B-03 | Detrás de un proxy, configurar `FORWARDED_ALLOW_IPS`: los límites de inicio de sesión y de descargas usan la IP | Alta | JG (al desplegar) |
 | B-04 | **Correo real** (`PC-07`): con `EMAIL_BACKEND=log` los enlaces de recuperación quedan en los registros del servidor. Elegir proveedor y probar SMTP | Alta | Dir |
-| B-05 | Límite de intentos en *cambiar contraseña* y *eliminar cuenta* (piden la contraseña actual sin límite) | Media | JG |
-| B-06 | Límite por IP en *olvidé mi contraseña* (hoy solo por cuenta) | Media | JG |
 | B-07 | Captcha: probar Turnstile con el servicio real, y decidir si se agrega al inicio de sesión (`RQ-10`) | Media | Dir |
 | B-08 | `npm audit` reporta 6 vulnerabilidades del prototipo, sin revisar; `pip-audit` es informativo | Media | JG |
 | B-09 | Aviso por correo al administrador cuando cambian su contraseña o hay intentos fallidos sobre su cuenta | Baja | JG |
@@ -80,9 +78,6 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | E-04 | Restaurar una estación eliminada | Baja | D-09 |
 | E-05 | Plantilla de tópico por formato de mensaje (`RF-260`) | Baja | JG |
 | E-06 | Eliminar un formato MQTT (hoy solo se deja de usar) | Baja | JG |
-| E-07 | Elegir la ubicación de una estación **haciendo clic en un mapa** (HU-2.3.2) | Media | JG |
-| E-08 | Mapa pequeño en el detalle de la estación (HU-3.2.4) | Media | JG |
-| E-09 | Que el administrador vea las estaciones ocultas en el listado público, con su indicador y botones (HU-3.2.1) | Media | JG |
 | E-10 | Retirar las rutas antiguas de la API (`/stations`, `/alerts`, `/dashboard`) que aún devuelven datos simulados | Baja | JG |
 | E-11 | Eliminar el correo de contacto "por definir" cuando exista (`NEXT_PUBLIC_CONTACT_EMAIL`) | Baja | D-11 |
 
@@ -156,6 +151,8 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | 2026-11-19 | I-01: historias desactualizadas corregidas (HU-2.3.1, HU-2.2.5 y la Épica 4 tras retirar V-29 y V-32); ver la nota al final de `historias_usuario.md` |
 | 2026-11-19 | I-10: [`estado_historias.md`](estado_historias.md) con el estado propuesto de cada historia |
 | 2026-11-19 | I-04 (parcial): escritos `ADR-0012`, `0013`, `0015` y `0022`; quedan `0011` y `0017` |
+| 2026-11-19 | B-05 y B-06: límite de intentos al cambiar contraseña y eliminar cuenta (por administrador, bloqueo progresivo) y de solicitudes de recuperación por IP (10 en 15 min, respuesta neutra) |
+| 2026-11-19 | E-07, E-08 y E-09: clic en el mapa para elegir la ubicación (con dirección por geocodificación inversa), mapa pequeño en el detalle y estaciones ocultas con *Oculta*, Editar y Mostrar para el administrador en el listado (`GET /admin/hidden-stations`). Falta verlo en un navegador |
 
 ## Orden sugerido para resolver
 

@@ -23,7 +23,7 @@ from app.schemas.public import (
 router = APIRouter(prefix="/public", tags=["public"])
 
 
-def _station(v: StationView) -> PublicStationOut:
+def to_public_station(v: StationView) -> PublicStationOut:
     return PublicStationOut(
         code=v.code,
         name=v.name,
@@ -63,7 +63,7 @@ def _station(v: StationView) -> PublicStationOut:
 @router.get("/stations", response_model=list[PublicStationOut])
 def list_stations(service: PublicServiceDep) -> list[PublicStationOut]:
     """Mapa y listado (V-02, V-03): estaciones visibles con estado, nivel de alerta y sensores."""
-    return [_station(v) for v in service.stations()]
+    return [to_public_station(v) for v in service.stations()]
 
 
 @router.get("/stations/{code}", response_model=PublicStationOut)
@@ -72,7 +72,7 @@ def get_station(code: str, service: PublicServiceDep) -> PublicStationOut:
     found = service.station(code)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Estación no encontrada")
-    return _station(found)
+    return to_public_station(found)
 
 
 @router.get("/catalog", response_model=list[PublicSensorCatalogOut])

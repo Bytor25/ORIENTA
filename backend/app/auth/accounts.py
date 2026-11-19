@@ -11,10 +11,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.auth import passwords
+from app.auth.attempts import LoginAttempts
 from app.auth.mail import EmailSender
 from app.auth.service import AdminPrincipal, AuthService
 from app.auth.store import AdminStore
-from app.core.exceptions import InvalidValidationError, ResourceConflictError
+from app.core.exceptions import (
+    InvalidValidationError,
+    ResourceConflictError,
+    TooManyAttemptsError,
+)
 
 log = logging.getLogger("auth.accounts")
 
@@ -48,8 +53,10 @@ class AccountService:
         public_base_url: str,
         policy: RecoveryPolicy = RecoveryPolicy(),
         now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
+        attempts: LoginAttempts | None = None,
     ) -> None:
         self._store, self._auth, self._mailer = store, auth, mailer
+        self._attempts = attempts
         self._base_url = public_base_url.rstrip("/")
         self._policy = policy
         self._now = now_fn
@@ -69,9 +76,25 @@ class AccountService:
                 _fields(new_password="No puede ser igual a la contraseña actual"),
             )
 
-    def change_password(self, admin: AdminPrincipal, current: str, new: str) -> None:
+    def _verify_sensitive(self, admin: AdminPrincipal, password: str):
+        """Comprueba la contraseña actual con límite de intentos (``B-05``). Devuelve el registro o
+        ``None`` si es incorrecta. Mientras esté bloqueado no se comprueba: acertarla no lo salta."""
+        if self._attempts:
+            wait = self._attempts.sensitive_blocked_for(admin.id)
+            if wait.total_seconds() > 0:
+                raise TooManyAttemptsError(int(wait.total_seconds()) + 1)
         record = self._store.get_by_id(admin.id)
-        if record is None or not passwords.verify_password(record.password_hash or "", current):
+        if record is None or not passwords.verify_password(record.password_hash or "", password):
+            if self._attempts:
+                self._attempts.record_sensitive_failure(admin.id)
+            return None
+        if self._attempts:
+            self._attempts.clear_sensitive(admin.id)
+        return record
+
+    def change_password(self, admin: AdminPrincipal, current: str, new: str) -> None:
+        record = self._verify_sensitive(admin, current)
+        if record is None:
             raise InvalidValidationError(
                 "La contraseña actual es incorrecta",
                 _fields(current_password="Contraseña incorrecta"),
@@ -99,8 +122,7 @@ class AccountService:
     def delete_account(self, admin: AdminPrincipal, password: str) -> None:
         """Eliminación de la propia cuenta (V-19). Regla por defecto (``PA-40``): no se puede eliminar
         al último administrador activo, para que la plataforma no se quede sin quién la administre."""
-        record = self._store.get_by_id(admin.id)
-        if record is None or not passwords.verify_password(record.password_hash or "", password):
+        if self._verify_sensitive(admin, password) is None:
             raise InvalidValidationError(
                 "Contraseña incorrecta", _fields(password="Contraseña incorrecta")
             )
@@ -141,9 +163,14 @@ class AccountService:
 
     # -- recuperación de contraseña (V-10) ---------------------------------------------------
 
-    def request_recovery(self, email: str) -> None:
+    def request_recovery(self, email: str, ip: str | None = None) -> None:
         """Siempre termina sin error y sin dar pistas: exista o no la cuenta, la respuesta es la misma
-        (RF-91). Solo cuentas *Active* reciben el enlace. Hay espera entre reenvíos y un máximo por hora."""
+        (RF-91). Solo cuentas *Active* reciben el enlace. Hay espera entre reenvíos y un máximo por hora
+        por cuenta, y un máximo de solicitudes por IP (``B-06``) que también se ignora sin avisar."""
+        if self._attempts:
+            if not self._attempts.recovery_allowed(ip):
+                return
+            self._attempts.record_recovery_request(ip)
         record = self._store.get_by_email(passwords.normalize_email(email))
         if record is None or record.state != "Active":
             return

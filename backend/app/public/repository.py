@@ -120,6 +120,11 @@ class SqlPublicRepository:
         with self._engine.connect() as conn:
             return self._stations(conn, self._visible())
 
+    def list_hidden_stations(self) -> list[StationView]:
+        """Solo las ocultas: las ve el administrador en el listado (HU-3.2.1). Nunca se usa en lo público."""
+        with self._engine.connect() as conn:
+            return self._stations(conn, t.estacion.c.estado == StationState.HIDDEN.value)
+
     def get_station(self, code: str, with_values: bool = True) -> StationView | None:
         with self._engine.connect() as conn:
             found = self._stations(
