@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
 
@@ -154,6 +154,20 @@ class AdminStore:
                 .where(t.sesion.c.id == token_hash)
                 .values(ultima_actividad_en=_utc(now))
             )
+
+    def purge_sessions(self, now: datetime, idle_timeout: timedelta) -> int:
+        """Borra las sesiones que ya no sirven: vencidas, revocadas o inactivas más de ``idle_timeout``."""
+        now = _utc(now)
+        with self._engine.begin() as conn:
+            return conn.execute(
+                sa.delete(t.sesion).where(
+                    sa.or_(
+                        t.sesion.c.vence_en <= now,
+                        t.sesion.c.revocada_en.is_not(None),
+                        t.sesion.c.ultima_actividad_en <= now - idle_timeout,
+                    )
+                )
+            ).rowcount
 
     def revoke_session(self, token_hash: str, now: datetime) -> None:
         with self._engine.begin() as conn:

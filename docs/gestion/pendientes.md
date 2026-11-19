@@ -32,7 +32,6 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | B-08 | `npm audit` reporta 6 vulnerabilidades del prototipo, sin revisar; `pip-audit` es informativo | Media | JG |
 | B-09 | Aviso por correo al administrador cuando cambian su contraseña o hay intentos fallidos sobre su cuenta | Baja | JG |
 | B-10 | Revisar el bróker real: TLS, un usuario por estación y ACL por tópico (HU-3.8.3) | Alta | SPK-02 |
-| B-11 | **Las sesiones vencidas nunca se borran** de la tabla `sesion` (y cada petición de administrador la actualiza): falta una limpieza periódica | Media | JG |
 
 ## C. Validar con infraestructura real (hoy todo se probó con SQLite y un bróker de desarrollo)
 
@@ -153,6 +152,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | 2026-11-19 | B-05 y B-06: límite de intentos al cambiar contraseña y eliminar cuenta (por administrador, bloqueo progresivo) y de solicitudes de recuperación por IP (10 en 15 min, respuesta neutra) |
 | 2026-11-19 | E-07, E-08 y E-09: clic en el mapa para elegir la ubicación (con dirección por geocodificación inversa), mapa pequeño en el detalle y estaciones ocultas con *Oculta*, Editar y Mostrar para el administrador en el listado (`GET /admin/hidden-stations`). Falta verlo en un navegador |
 | 2026-11-19 | E-03: listado, edición (nombre y correo) y eliminación de otros administradores (`/admin/administrators`); no se edita ni elimina a uno mismo desde ahí (va por *Mi perfil*). Faltan por decidir el reenvío de enlace y la gestión por el director (PA-48). Falta verlo en un navegador |
+| 2026-11-19 | B-11: al iniciar sesión se borran las sesiones vencidas, revocadas o inactivas, y la última actividad se anota como mucho una vez por minuto en vez de en cada petición |
 
 ## Orden sugerido para resolver
 

@@ -232,3 +232,45 @@ def test_a_stolen_cookie_stops_working_after_logout(admin_api):
 def test_without_a_configured_database_the_admin_api_answers_503(client):
     response = client.post("/api/v1/auth/login", json={"email": "a@b.co", "password": "x"})
     assert response.status_code == 503
+
+
+# -- B-11: limpieza de sesiones y menos escrituras ------------------------------------------------------
+
+
+def _sessions(db_engine) -> int:
+    with db_engine.connect() as conn:
+        return conn.execute(sa.select(sa.func.count()).select_from(t.sesion)).scalar_one()
+
+
+def test_login_purges_expired_revoked_and_idle_sessions_but_keeps_live_ones(
+    db_engine, admin, clock
+):
+    service = AuthService(
+        AdminStore(db_engine),
+        session_ttl=timedelta(hours=12),
+        idle_timeout=timedelta(minutes=30),
+        now_fn=clock,
+    )
+    revoked, _ = service.login(ADMIN_EMAIL, ADMIN_PASSWORD)
+    service.logout(revoked)
+    service.login(ADMIN_EMAIL, ADMIN_PASSWORD)  # quedará inactiva
+    clock.advance(minutes=31)
+    live, _ = service.login(ADMIN_EMAIL, ADMIN_PASSWORD)  # este inicio limpia las otras dos
+    assert _sessions(db_engine) == 1
+    assert service.authenticate(live) is not None
+
+
+def test_activity_is_written_at_most_once_a_minute(db_engine, admin, clock):
+    store = AdminStore(db_engine)
+    touches = []
+    real = store.touch_session
+    store.touch_session = lambda *a, **k: (touches.append(a), real(*a, **k))[1]
+    service = AuthService(store, now_fn=clock)
+    token, _ = service.login(ADMIN_EMAIL, ADMIN_PASSWORD)
+    for _ in range(5):
+        clock.advance(seconds=10)
+        assert service.authenticate(token) is not None
+    assert touches == []  # menos de un minuto desde el inicio: sin escrituras
+    clock.advance(seconds=30)
+    service.authenticate(token)
+    assert len(touches) == 1
