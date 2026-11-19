@@ -74,7 +74,6 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 |----|-----------|:------:|------------|
 | E-01 | **Épica 4: calibración y analítica** (diseño, estaciones de referencia, entrenar y comparar modelos, exportarlos) | Alta | Dir, JG |
 | E-02 | Anomalías en sensores (`PA-33`) | Media | D-08 |
-| E-03 | Listar, editar y eliminar a **otros administradores** (V-33, V-34, V-35) | Media | JG |
 | E-04 | Restaurar una estación eliminada | Baja | D-09 |
 | E-05 | Plantilla de tópico por formato de mensaje (`RF-260`) | Baja | JG |
 | E-06 | Eliminar un formato MQTT (hoy solo se deja de usar) | Baja | JG |
@@ -153,6 +152,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | 2026-11-19 | I-04 (parcial): escritos `ADR-0012`, `0013`, `0015` y `0022`; quedan `0011` y `0017` |
 | 2026-11-19 | B-05 y B-06: límite de intentos al cambiar contraseña y eliminar cuenta (por administrador, bloqueo progresivo) y de solicitudes de recuperación por IP (10 en 15 min, respuesta neutra) |
 | 2026-11-19 | E-07, E-08 y E-09: clic en el mapa para elegir la ubicación (con dirección por geocodificación inversa), mapa pequeño en el detalle y estaciones ocultas con *Oculta*, Editar y Mostrar para el administrador en el listado (`GET /admin/hidden-stations`). Falta verlo en un navegador |
+| 2026-11-19 | E-03: listado, edición (nombre y correo) y eliminación de otros administradores (`/admin/administrators`); no se edita ni elimina a uno mismo desde ahí (va por *Mi perfil*). Faltan por decidir el reenvío de enlace y la gestión por el director (PA-48). Falta verlo en un navegador |
 
 ## Orden sugerido para resolver
 

@@ -31,6 +31,15 @@ class AdminRecord:
 
 
 @dataclass(frozen=True)
+class AdminListing:
+    id: uuid.UUID
+    name: str
+    email: str
+    state: str
+    created_at: datetime | None
+
+
+@dataclass(frozen=True)
 class RecoveryToken:
     id: int
     admin_id: uuid.UUID
@@ -89,6 +98,16 @@ class AdminStore:
                 sa.select(t.administrador).where(t.administrador.c.id == admin_id)
             ).first()
         return self._admin(row) if row else None
+
+    def list_admins(self) -> list[AdminListing]:
+        """Administradores que no están eliminados (V-33), del más antiguo al más nuevo."""
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                sa.select(t.administrador)
+                .where(t.administrador.c.estado != "Deleted")
+                .order_by(t.administrador.c.creado_en, t.administrador.c.nombre)
+            ).all()
+        return [AdminListing(r.id, r.nombre, r.correo, r.estado, _aware(r.creado_en)) for r in rows]
 
     def count_active(self) -> int:
         with self._engine.connect() as conn:
@@ -171,7 +190,22 @@ class AdminStore:
                 .values(nombre=name)
             )
 
-    def anonymize(self, admin_id: uuid.UUID, now: datetime, name: str, fake_email: str) -> None:
+    def set_name_and_email(self, admin_id: uuid.UUID, name: str, email: str) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(
+                sa.update(t.administrador)
+                .where(t.administrador.c.id == admin_id)
+                .values(nombre=name, correo=email)
+            )
+
+    def anonymize(
+        self,
+        admin_id: uuid.UUID,
+        now: datetime,
+        name: str,
+        fake_email: str,
+        deleted_by: uuid.UUID | None = None,
+    ) -> None:
         """Eliminación de cuenta (RN-20): se conserva el ID; nombre, correo y contraseña se reemplazan."""
         with self._engine.begin() as conn:
             conn.execute(
@@ -184,7 +218,7 @@ class AdminStore:
                     hash_contrasena=None,
                     hash_contrasena_anterior=None,
                     eliminado_en=_utc(now),
-                    eliminado_por=admin_id,
+                    eliminado_por=deleted_by or admin_id,
                 )
             )
 
