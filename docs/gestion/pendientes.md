@@ -154,6 +154,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | 2026-11-19 | E-03: listado, edición (nombre y correo) y eliminación de otros administradores (`/admin/administrators`); no se edita ni elimina a uno mismo desde ahí (va por *Mi perfil*). Faltan por decidir el reenvío de enlace y la gestión por el director (PA-48). Falta verlo en un navegador |
 | 2026-11-19 | B-11: al iniciar sesión se borran las sesiones vencidas, revocadas o inactivas, y la última actividad se anota como mucho una vez por minuto en vez de en cada petición |
 | 2026-11-19 | HU-4.2.2 (parcial): alineación por minuto de varias series (`backend/app/calibration`), sin interpolar, con exclusión de lecturas de marca corregida e informe de lo excluido. Falta exponerla en la API cuando exista la pantalla de calibración (V-30) |
+| 2026-11-19 | Épica 4 (parcial, sin API): métricas de calibración (R² contra la diagonal, RMSE, MAE, sesgo y pendiente, crudo y calibrado) y división por bloques de tiempo con aviso de rango (`backend/app/calibration/metrics.py` y `split.py`). Valores 70/30 y 500 pares mínimos son propuestos |
 
 ## Orden sugerido para resolver
 
