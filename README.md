@@ -23,7 +23,7 @@ gradual de nuevas fuentes de datos.
 - [Tecnologías](#tecnologías)
 - [Estructura de directorios](#estructura-de-directorios)
 - [Requisitos](#requisitos)
-- [Instalación](#instalación)
+- [Instalación e inicio rápido](#instalación)
 - [Variables de entorno](#variables-de-entorno)
 - [Ejecución local](#ejecución-local)
 - [API disponible](#api-disponible)
@@ -280,50 +280,43 @@ git clone https://github.com/Bytor25/uco-environmental-station-monitoring-interf
 cd uco-environmental-station-monitoring-interface
 ```
 
-### 2. Preparar el backend
+### 2. Inicio rápido
 
-#### Windows PowerShell
+Hay dos formas de levantar el proyecto; ambas son un solo comando y funcionan
+igual en Windows, macOS y Linux.
 
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-Copy-Item .env.example .env
-cd ..
-```
+#### Opción A: Docker (plataforma completa)
 
-#### Linux o macOS
+Requiere [Docker](https://www.docker.com/) con Compose. Levanta base de datos,
+migraciones, API, ingesta MQTT, web y un bróker MQTT de desarrollo:
 
 ```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-cp .env.example .env
-cd ..
+npm run docker:up
 ```
 
-### 3. Preparar el frontend
+La primera vez crea `.env` y genera la contraseña de la base de datos. Después:
+
+- Web: <http://localhost:3000>
+- API y documentación: <http://localhost:8000/docs>
+
+| Comando | Qué hace |
+| --- | --- |
+| `npm run docker:up` | Construye y levanta todo |
+| `npm run docker:down` | Detiene los contenedores (conserva los datos; agregue `-- --volumes` para borrarlos) |
+| `npm run docker:logs` | Sigue los registros |
+| `npm run docker:admin -- "Nombre Apellido" correo@ejemplo.org` | Crea el primer administrador (pide la contraseña) |
+
+#### Opción B: local, sin Docker
+
+Requiere Python 3.12+ y Node.js 20+. Usa datos simulados y no necesita base de datos:
 
 ```bash
-cd frontend
-npm install
+npm run setup   # una sola vez: venv, dependencias y archivos .env
+npm run dev     # frontend (:3000) y backend (:8000) con recarga automática
 ```
 
-En Windows PowerShell:
-
-```powershell
-Copy-Item .env.example .env.local
-```
-
-En Linux o macOS:
-
-```bash
-cp .env.example .env.local
-```
+`npm run setup` crea `backend/.env` y `frontend/.env.local` si no existen, el
+entorno virtual `backend/.venv` e instala las dependencias de ambos lados.
 
 ## Variables de entorno
 
@@ -368,56 +361,37 @@ coloques tokens, claves privadas ni credenciales en ellas.
 
 ## Ejecución local
 
-Desde la raíz del proyecto puedes iniciar el frontend y el backend al mismo
-tiempo:
+Con Docker, use `npm run docker:up` (ver [Inicio rápido](#2-inicio-rápido)).
 
-```powershell
-npm run dev
+Sin Docker, desde la raíz del proyecto:
+
+```bash
+npm run dev       # desarrollo, con recarga automática
 ```
 
-Para ejecutar ambos servicios en modo de producción, primero compila el
-frontend y después inicia los servidores:
+Para modo de producción, compile primero el frontend:
 
-```powershell
+```bash
 npm run build
 npm run start
 ```
 
-Ambos comandos usan las dependencias de `frontend/node_modules` y el entorno
-virtual `backend/.venv`. Presiona `Ctrl+C` para detener los dos servicios.
+Ambos comandos usan `frontend/node_modules` y `backend/.venv` (creados por
+`npm run setup`). Presione `Ctrl+C` para detener los dos servicios.
 
-Se requieren dos terminales.
+### Ejecutar cada servicio por separado
 
-### Terminal 1: backend
-
-Activa primero el entorno virtual y ejecuta el servidor desde `backend/`:
+Si prefiere dos terminales, active el entorno virtual y, desde `backend/`:
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-Servicios disponibles:
-
-- API: `http://localhost:8000`
-- Swagger UI: `http://localhost:8000/docs`
-- OpenAPI JSON: `http://localhost:8000/openapi.json`
-- Health check: `http://localhost:8000/health`
-
-### Terminal 2: frontend
-
-Ejecuta desde `frontend/`:
+y desde `frontend/`:
 
 ```bash
 npm run dev
 ```
-
-Aplicación disponible en:
-
-```text
-http://localhost:3000
-```
-
-El backend debe estar activo para que la interfaz pueda obtener información.
 
 ## API disponible
 
