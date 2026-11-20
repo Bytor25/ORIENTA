@@ -14,6 +14,7 @@ import {
   RadioTower,
   Settings2,
   SlidersHorizontal,
+  FlaskConical,
   UserRound,
   Users,
 } from "lucide-react";
@@ -37,6 +38,7 @@ const adminLinks = [
   { href: "/admin/sensors", label: "Catálogo de sensores", icon: Cpu },
   { href: "/admin/formats", label: "Formatos MQTT", icon: FileJson },
   { href: "/admin/administrators", label: "Administradores", icon: Users },
+  { href: "/admin/calibration", label: "Calibración", icon: FlaskConical },
   { href: "/admin/config", label: "Configuración", icon: SlidersHorizontal },
   { href: "/admin/profile", label: "Mi perfil", icon: UserRound },
 ];

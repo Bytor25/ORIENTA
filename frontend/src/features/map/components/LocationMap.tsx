@@ -39,7 +39,8 @@ export default function LocationMap({ latitude, longitude, onPick, className, la
   useEffect(() => {
     if (!container.current || map.current) return;
     const instance = L.map(container.current, {
-      scrollWheelZoom: false,
+      // Solo el selector (con onPick) hace zoom con la rueda; el mapa pequeño del detalle deja que la página se desplace.
+      scrollWheelZoom: interactive,
       dragging: true,
       zoomControl: true,
     }).setView(RIONEGRO, 12);

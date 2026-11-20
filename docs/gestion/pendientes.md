@@ -10,7 +10,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 
 | ID | Pendiente | Prior. | Depende de |
 |----|-----------|:------:|------------|
-| A-01 | **Conseguir los agentes gratuitos de Microsoft:** vincular una suscripción de Azure a la organización (*Organization settings → Billing*). Sin eso el pipeline falla con *No hosted parallelism*. Dejar en 0 los trabajos de pago y crear una alerta de presupuesto en Azure | Alta | Org |
+| A-01 | **Conseguir los agentes gratuitos de Microsoft:** la organización ya tiene vinculada la suscripción `209bdf97-…`, pero Azure DevOps avisa que **ya no es válida** (reactivarla en el portal de Azure o elegir otra con *Change billing*, en el mismo directorio de Entra) (*Organization settings → Billing*). Sin eso el pipeline falla con *No hosted parallelism*. Dejar en 0 los trabajos de pago y crear una alerta de presupuesto en Azure | Alta | Org |
 | A-02 | Volver a ejecutar el pipeline (rama `develop`) y **corregir lo que falle** en el agente Linux; es la primera ejecución real | Alta | A-01 |
 | A-04 | Quitar `continueOnError` de *Contenedores* cuando pase una vez, para que sea obligatorio | Media | A-02 |
 | A-05 | Activar la política de rama **Build validation** (obligatoria) en `develop` y `main`. **No antes** de un pipeline en verde: bloquearía todos los PR | Alta | A-02 |
@@ -32,6 +32,8 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | B-08 | `npm audit` reporta 6 vulnerabilidades del prototipo, sin revisar; `pip-audit` es informativo | Media | JG |
 | B-09 | Aviso por correo al administrador cuando cambian su contraseña o hay intentos fallidos sobre su cuenta | Baja | JG |
 | B-10 | Revisar el bróker real: TLS, un usuario por estación y ACL por tópico (HU-3.8.3) | Alta | SPK-02 |
+| B-11 | **Contraseña de administrador de demostración fija en `scripts/setup.mjs` (línea 50)**, subida a `develop` por el compañero. El detector de secretos y la prueba `test_the_repository_is_clean_right_now` fallan por eso, y el pipeline de Azure fallará en el paso *Calidad* cuando haya agentes. Opciones: generar una contraseña aleatoria en cada demo (recomendada) o aceptarla con `// secret-scan: allow`. Decidido el 2026-11-20: lo resuelve el compañero | Alta | Compañero |
+| B-12 | `npm run setup` no instala `scikit-learn` (el módulo de calibración lo necesita): hay que correr también `pip install -r backend/requirements.txt`, o añadirlo al script | Media | Compañero |
 
 ## C. Validar con infraestructura real (hoy todo se probó con SQLite y un bróker de desarrollo)
 
@@ -71,7 +73,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 
 | ID | Pendiente | Prior. | Depende de |
 |----|-----------|:------:|------------|
-| E-01 | **Épica 4: calibración y analítica** (diseño, estaciones de referencia, entrenar y comparar modelos, exportarlos) | Alta | Dir, JG |
+| E-01 | **Épica 4: calibración.** Hay una primera versión funcional (alinear, dividir, entrenar seis modelos, métricas, gráficas y descarga). Falta confirmar con el director los modelos mínimos, valores de aceptación y formato de descarga (ver las 10 preguntas del [borrador](../arquitectura/calibracion_borrador_diseno.md)); mover el entrenamiento a un *worker* con límite de memoria; medir memoria; estimación de variables (F4.5) | Alta | Dir, JG |
 | E-02 | Anomalías en sensores (`PA-33`) | Media | D-08 |
 | E-04 | Restaurar una estación eliminada | Baja | D-09 |
 | E-05 | Plantilla de tópico por formato de mensaje (`RF-260`) | Baja | JG |
@@ -153,6 +155,8 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | 2026-11-19 | E-07, E-08 y E-09: clic en el mapa para elegir la ubicación (con dirección por geocodificación inversa), mapa pequeño en el detalle y estaciones ocultas con *Oculta*, Editar y Mostrar para el administrador en el listado (`GET /admin/hidden-stations`). Falta verlo en un navegador |
 | 2026-11-19 | E-03: listado, edición (nombre y correo) y eliminación de otros administradores (`/admin/administrators`); no se edita ni elimina a uno mismo desde ahí (va por *Mi perfil*). Faltan por decidir el reenvío de enlace y la gestión por el director (PA-48). Falta verlo en un navegador |
 | 2026-11-19 | B-11: al iniciar sesión se borran las sesiones vencidas, revocadas o inactivas, y la última actividad se anota como mucho una vez por minuto en vez de en cada petición |
+| 2026-11-19 | HU-4.2.2 (parcial): alineación por minuto de varias series (`backend/app/calibration`), sin interpolar, con exclusión de lecturas de marca corregida e informe de lo excluido. Falta exponerla en la API cuando exista la pantalla de calibración (V-30) |
+| 2026-11-19 | Épica 4: módulo de calibración completo en primera versión (`/admin/calibration`, pantalla *Calibración*): seis modelos, métricas, gráficas, descarga e informe de lo excluido. Valores y formatos propuestos, a confirmar con el director. Falta verlo en un navegador. Antes: (parcial, sin API): métricas de calibración (R² contra la diagonal, RMSE, MAE, sesgo y pendiente, crudo y calibrado) y división por bloques de tiempo con aviso de rango (`backend/app/calibration/metrics.py` y `split.py`). Valores 70/30 y 500 pares mínimos son propuestos |
 
 ## Orden sugerido para resolver
 

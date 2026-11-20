@@ -18,6 +18,7 @@ infra/**/*.pem
 
 # Base de datos local de desarrollo
 backend/dev.db
+backend/demo_calibracion.db
 
 # Archivos de descarga generados (temporales, 12 h)
 backend/var/

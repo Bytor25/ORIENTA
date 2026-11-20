@@ -16,6 +16,7 @@ from app.auth.attempts import LoginAttempts, LoginLimits
 from app.auth.mail import EmailSender, LogEmailSender, SmtpEmailSender
 from app.auth.service import AdminPrincipal, AuthService
 from app.auth.store import AdminStore
+from app.calibration.jobs import CalibrationJobs
 from app.catalog.repository import SqlCatalogRepository
 from app.catalog.service import CatalogService, SensorAssignmentService
 from app.config.settings import Settings, get_settings
@@ -260,6 +261,20 @@ def require_admin(
 
 
 AdminDep = Annotated[AdminPrincipal, Depends(require_admin)]
+
+
+@lru_cache
+def _calibration_jobs_for(engine: sa.Engine) -> CalibrationJobs:
+    return CalibrationJobs(engine)
+
+
+def get_calibration_jobs(engine: EngineDep) -> CalibrationJobs:
+    """Un gestor de tareas por motor de base de datos (viven en memoria, ``PCAL-13``). Las pruebas lo
+    reemplazan por uno síncrono."""
+    return _calibration_jobs_for(engine)
+
+
+CalibrationJobsDep = Annotated[CalibrationJobs, Depends(get_calibration_jobs)]
 
 
 def get_clock():
