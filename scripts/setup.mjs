@@ -1,9 +1,10 @@
-// Preparación y arranque simplificados. Uso: node scripts/setup.mjs <local|docker-up|docker-down|docker-logs|docker-admin>
+// Preparación y arranque simplificados. Uso: node scripts/setup.mjs <local|docker-up|docker-down|docker-logs|docker-admin|demo>
 //   local        crea backend/.env y frontend/.env.local, el venv del backend e instala dependencias
 //   docker-up    crea .env con una contraseña aleatoria si falta, construye y levanta todo (con bróker de desarrollo)
 //   docker-down  detiene los contenedores (los datos se conservan; agregue --volumes para borrarlos)
 //   docker-logs  sigue los registros
 //   docker-admin crea el primer administrador dentro del contenedor de la API
+//   demo         levanta Docker, crea un administrador de prueba, registra 3 estaciones y lanza el simulador
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
@@ -46,6 +47,58 @@ function python() {
   fail("No se encontró Python 3.12+.");
 }
 
+const DEMO = { name: "Administrador Demo", email: "admin@demo.local", password: "Demo-Admin-2026!" };
+const DEMO_STATIONS = [
+  { code: "est-001", name: "Estación Centro Rionegro", latitude: 6.1519, longitude: -75.3737 },
+  { code: "est-002", name: "Estación Campus UCO", latitude: 6.1385, longitude: -75.3855 },
+  { code: "est-003", name: "Estación San Antonio", latitude: 6.1702, longitude: -75.3566 },
+];
+
+async function demo() {
+  const api = "http://localhost:8000/api/v1";
+  const web = "http://localhost:3000";
+  const here = (s) => path.join(root, s);
+  // 1. Plataforma completa
+  copyIfMissing(".env.example", ".env");
+  if (!getVar(".env", "POSTGRES_PASSWORD")) setVar(".env", "POSTGRES_PASSWORD", randomBytes(24).toString("hex"));
+  run("docker", ["compose", "--profile", "broker-dev", "up", "-d", "--build", "--wait"]);
+  // 2. Administrador (si ya existe, se conserva)
+  const adm = spawnSync(
+    "docker",
+    ["compose", "exec", "-T", "api", "python", "-m", "app.auth.create_admin", "--name", DEMO.name, "--email", DEMO.email],
+    { cwd: root, input: `${DEMO.password}\n${DEMO.password}\n`, encoding: "utf8" },
+  );
+  console.log(adm.status === 0 ? `✓ Administrador ${DEMO.email} creado` : `• Administrador: ${(adm.stderr || "").trim() || "ya existía"}`);
+  // 3. Estaciones, por la API (igual que desde el panel)
+  const login = await fetch(`${api}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: DEMO.email, password: DEMO.password }),
+  });
+  if (!login.ok) fail(`No se pudo iniciar sesión como ${DEMO.email} (${login.status}). Si cambió la contraseña de ese usuario, use otro correo o npm run docker:down -- --volumes.`);
+  const cookie = login.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  const headers = { "Content-Type": "application/json", Cookie: cookie, "X-Requested-With": "demo" };
+  const existing = await (await fetch(`${api}/admin/stations`, { headers })).json();
+  const have = new Set((Array.isArray(existing) ? existing : []).map((s) => s.code));
+  for (const s of DEMO_STATIONS) {
+    if (have.has(s.code)) { console.log(`• ${s.code} ya existe`); continue; }
+    const r = await fetch(`${api}/admin/stations`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ ...s, sensors: ["winsen", "honeywell", "am2305b"], network: "wifi" }),
+    });
+    console.log(r.ok ? `✓ ${s.code} registrada` : `✗ ${s.code}: ${r.status} ${await r.text()}`);
+  }
+  // 4. Simulador
+  const simDir = here("simulator");
+  const venvPy = path.join(simDir, ".venv", win ? "Scripts/python.exe" : "bin/python");
+  if (!existsSync(venvPy)) run(python(), ["-m", "venv", ".venv"], simDir);
+  run(venvPy, ["-m", "pip", "install", "-q", "-r", "requirements.txt"], simDir);
+  console.log(`\n✓ Demo lista.  Web: ${web}   Panel de administración: ${DEMO.email} / ${DEMO.password}`);
+  console.log("  Publicando datos simulados cada 10 s. Ctrl+C para detener (los contenedores siguen: npm run docker:down).\n");
+  run(venvPy, ["-m", "idi_simulator", "--station-codes", ...DEMO_STATIONS.map((s) => s.code), "--interval", "10"], simDir);
+}
+
 if (cmd === "local") {
   copyIfMissing("backend/.env.example", "backend/.env");
   setVar("backend/.env", "SESSION_COOKIE_SECURE", "false"); // HTTP local
@@ -72,6 +125,8 @@ if (cmd === "local") {
   const name = extra[0], email = extra[1];
   if (!name || !email) fail('Uso: npm run docker:admin -- "Nombre Apellido" correo@ejemplo.org');
   run("docker", ["compose", "exec", "api", "python", "-m", "app.auth.create_admin", "--name", name, "--email", email]);
+} else if (cmd === "demo") {
+  await demo();
 } else {
-  fail("Uso: node scripts/setup.mjs <local|docker-up|docker-down|docker-logs|docker-admin>");
+  fail("Uso: node scripts/setup.mjs <local|docker-up|docker-down|docker-logs|docker-admin|demo>");
 }

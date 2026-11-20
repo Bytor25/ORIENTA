@@ -306,6 +306,18 @@ La primera vez crea `.env` y genera la contraseña de la base de datos. Después
 | `npm run docker:logs` | Sigue los registros |
 | `npm run docker:admin -- "Nombre Apellido" correo@ejemplo.org` | Crea el primer administrador (pide la contraseña) |
 
+#### Demo con datos (recomendado para ver la plataforma funcionando)
+
+```bash
+npm run demo
+```
+
+Levanta Docker, crea el administrador `admin@demo.local` (contraseña
+`Demo-Admin-2026!`, **solo para pruebas locales**), registra tres estaciones en
+Rionegro (`est-001` a `est-003`) y deja el simulador publicando datos cada 10 s.
+Es repetible: lo que ya existe se conserva. `Ctrl+C` detiene el simulador; los
+contenedores siguen hasta `npm run docker:down`.
+
 #### Opción B: local, sin Docker
 
 Requiere Python 3.12+ y Node.js 20+. Usa datos simulados y no necesita base de datos:
