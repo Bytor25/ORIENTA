@@ -4,6 +4,14 @@
 
 Fuentes: [`requerimientos_modulo_calibracion.md`](../proyecto/context/requerimientos_modulo_calibracion.md) (especificación del documento fuente), [`plataforma_web_descripcion.md`](../proyecto/context/plataforma_web_descripcion.md) §2.8 y la [reunión del 26/10](<../proyecto/context/reuniones/Reunión 261026.md>) (`PCAL-01` a `PCAL-14`).
 
+> **Actualización (2026-11-19): ya hay una primera versión implementada** (`backend/app/calibration/`, `GET/POST /admin/calibration/...`, pantalla `/admin/calibration`) con **valores por defecto propuestos** que se cambian sin rediseñar. Diferencias frente a este borrador, para que el director las vea:
+>
+> - **Formato de descarga:** la red neuronal es de scikit-learn y se descarga como **JSON** con los pesos (no `.keras`, que exigiría TensorFlow, sin probar en la máquina del proyecto). Regresión lineal y polinomial también en JSON; Random Forest, SVM y AdaBoost en **joblib** (solo sirve en Python con la misma versión de la biblioteca). Cambiar a `.keras` solo toca `export.py`.
+> - **Memoria máxima de entrenamiento:** todavía **no se mide** (sí el tiempo, el tamaño del modelo y el tiempo de predicción).
+> - **Ejecución:** hilo del servidor, una calibración activa por administrador y dos en total; los resultados viven una hora en memoria y se pierden si el servidor se reinicia (desvío temporal igual que `ADR-0022`; el *worker* con límite de memoria sigue pendiente).
+> - **Referencia:** debe medir la **misma variable** que la que se calibra; puede ser otro sensor de la misma estación.
+> - Los modelos que se entrenan son los seis de la reunión; la lista se cambia en `models.py`.
+
 ---
 
 ## 1. Qué ya está decidido y no se vuelve a discutir

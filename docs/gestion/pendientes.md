@@ -71,7 +71,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 
 | ID | Pendiente | Prior. | Depende de |
 |----|-----------|:------:|------------|
-| E-01 | **Épica 4: calibración y analítica** (diseño, estaciones de referencia, entrenar y comparar modelos, exportarlos). Hay un [borrador de diseño y métricas](../arquitectura/calibracion_borrador_diseno.md) con 10 preguntas para el director | Alta | Dir, JG |
+| E-01 | **Épica 4: calibración.** Hay una primera versión funcional (alinear, dividir, entrenar seis modelos, métricas, gráficas y descarga). Falta confirmar con el director los modelos mínimos, valores de aceptación y formato de descarga (ver las 10 preguntas del [borrador](../arquitectura/calibracion_borrador_diseno.md)); mover el entrenamiento a un *worker* con límite de memoria; medir memoria; estimación de variables (F4.5) | Alta | Dir, JG |
 | E-02 | Anomalías en sensores (`PA-33`) | Media | D-08 |
 | E-04 | Restaurar una estación eliminada | Baja | D-09 |
 | E-05 | Plantilla de tópico por formato de mensaje (`RF-260`) | Baja | JG |
@@ -154,7 +154,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | 2026-11-19 | E-03: listado, edición (nombre y correo) y eliminación de otros administradores (`/admin/administrators`); no se edita ni elimina a uno mismo desde ahí (va por *Mi perfil*). Faltan por decidir el reenvío de enlace y la gestión por el director (PA-48). Falta verlo en un navegador |
 | 2026-11-19 | B-11: al iniciar sesión se borran las sesiones vencidas, revocadas o inactivas, y la última actividad se anota como mucho una vez por minuto en vez de en cada petición |
 | 2026-11-19 | HU-4.2.2 (parcial): alineación por minuto de varias series (`backend/app/calibration`), sin interpolar, con exclusión de lecturas de marca corregida e informe de lo excluido. Falta exponerla en la API cuando exista la pantalla de calibración (V-30) |
-| 2026-11-19 | Épica 4 (parcial, sin API): métricas de calibración (R² contra la diagonal, RMSE, MAE, sesgo y pendiente, crudo y calibrado) y división por bloques de tiempo con aviso de rango (`backend/app/calibration/metrics.py` y `split.py`). Valores 70/30 y 500 pares mínimos son propuestos |
+| 2026-11-19 | Épica 4: módulo de calibración completo en primera versión (`/admin/calibration`, pantalla *Calibración*): seis modelos, métricas, gráficas, descarga e informe de lo excluido. Valores y formatos propuestos, a confirmar con el director. Falta verlo en un navegador. Antes: (parcial, sin API): métricas de calibración (R² contra la diagonal, RMSE, MAE, sesgo y pendiente, crudo y calibrado) y división por bloques de tiempo con aviso de rango (`backend/app/calibration/metrics.py` y `split.py`). Valores 70/30 y 500 pares mínimos son propuestos |
 
 ## Orden sugerido para resolver
 

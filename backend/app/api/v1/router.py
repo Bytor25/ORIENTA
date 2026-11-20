@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.v1 import (
     admin_account,
     admin_alerts,
+    admin_calibration,
     admin_catalog,
     admin_config,
     admin_formats,
@@ -28,5 +29,6 @@ api_router.include_router(admin_catalog.admin_router)
 api_router.include_router(admin_catalog.public_router)
 api_router.include_router(admin_formats.router)
 api_router.include_router(admin_alerts.router)
+api_router.include_router(admin_calibration.router)
 api_router.include_router(admin_config.router)
 api_router.include_router(admin_config.public_router)
