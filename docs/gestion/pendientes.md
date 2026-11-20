@@ -153,6 +153,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | 2026-11-19 | E-07, E-08 y E-09: clic en el mapa para elegir la ubicación (con dirección por geocodificación inversa), mapa pequeño en el detalle y estaciones ocultas con *Oculta*, Editar y Mostrar para el administrador en el listado (`GET /admin/hidden-stations`). Falta verlo en un navegador |
 | 2026-11-19 | E-03: listado, edición (nombre y correo) y eliminación de otros administradores (`/admin/administrators`); no se edita ni elimina a uno mismo desde ahí (va por *Mi perfil*). Faltan por decidir el reenvío de enlace y la gestión por el director (PA-48). Falta verlo en un navegador |
 | 2026-11-19 | B-11: al iniciar sesión se borran las sesiones vencidas, revocadas o inactivas, y la última actividad se anota como mucho una vez por minuto en vez de en cada petición |
+| 2026-11-19 | HU-4.2.2 (parcial): alineación por minuto de varias series (`backend/app/calibration`), sin interpolar, con exclusión de lecturas de marca corregida e informe de lo excluido. Falta exponerla en la API cuando exista la pantalla de calibración (V-30) |
 
 ## Orden sugerido para resolver
 
