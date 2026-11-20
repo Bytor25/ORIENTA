@@ -66,6 +66,8 @@ services:
   ingestion:
     <<: *backend
     command: ["python", "-m", "app.ingestion"]
+    healthcheck:
+      disable: true # el healthcheck de la imagen consulta la API (:8000), que la ingesta no sirve
     depends_on:
       migrate:
         condition: service_completed_successfully

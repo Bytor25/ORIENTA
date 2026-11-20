@@ -10,6 +10,7 @@
     "docker:up": "node scripts/setup.mjs docker-up",
     "docker:down": "node scripts/setup.mjs docker-down",
     "docker:logs": "node scripts/setup.mjs docker-logs",
-    "docker:admin": "node scripts/setup.mjs docker-admin"
+    "docker:admin": "node scripts/setup.mjs docker-admin",
+    "demo": "node scripts/setup.mjs demo"
   }
 }
