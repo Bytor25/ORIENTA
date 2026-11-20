@@ -10,7 +10,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 
 | ID | Pendiente | Prior. | Depende de |
 |----|-----------|:------:|------------|
-| A-01 | **Conseguir los agentes gratuitos de Microsoft:** vincular una suscripción de Azure a la organización (*Organization settings → Billing*). Sin eso el pipeline falla con *No hosted parallelism*. Dejar en 0 los trabajos de pago y crear una alerta de presupuesto en Azure | Alta | Org |
+| A-01 | **Conseguir los agentes gratuitos de Microsoft:** la organización ya tiene vinculada la suscripción `209bdf97-…`, pero Azure DevOps avisa que **ya no es válida** (reactivarla en el portal de Azure o elegir otra con *Change billing*, en el mismo directorio de Entra) (*Organization settings → Billing*). Sin eso el pipeline falla con *No hosted parallelism*. Dejar en 0 los trabajos de pago y crear una alerta de presupuesto en Azure | Alta | Org |
 | A-02 | Volver a ejecutar el pipeline (rama `develop`) y **corregir lo que falle** en el agente Linux; es la primera ejecución real | Alta | A-01 |
 | A-04 | Quitar `continueOnError` de *Contenedores* cuando pase una vez, para que sea obligatorio | Media | A-02 |
 | A-05 | Activar la política de rama **Build validation** (obligatoria) en `develop` y `main`. **No antes** de un pipeline en verde: bloquearía todos los PR | Alta | A-02 |
@@ -71,7 +71,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 
 | ID | Pendiente | Prior. | Depende de |
 |----|-----------|:------:|------------|
-| E-01 | **Épica 4: calibración y analítica** (diseño, estaciones de referencia, entrenar y comparar modelos, exportarlos) | Alta | Dir, JG |
+| E-01 | **Épica 4: calibración y analítica** (diseño, estaciones de referencia, entrenar y comparar modelos, exportarlos). Hay un [borrador de diseño y métricas](../arquitectura/calibracion_borrador_diseno.md) con 10 preguntas para el director | Alta | Dir, JG |
 | E-02 | Anomalías en sensores (`PA-33`) | Media | D-08 |
 | E-04 | Restaurar una estación eliminada | Baja | D-09 |
 | E-05 | Plantilla de tópico por formato de mensaje (`RF-260`) | Baja | JG |
