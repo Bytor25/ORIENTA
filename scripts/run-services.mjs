@@ -30,10 +30,10 @@ const pythonExecutable =
     : path.join(backendDirectory, ".venv", "bin", "python");
 
 const requiredFiles = [
-  [nextCli, "No se encontró Next.js. Ejecuta: npm --prefix frontend install"],
+  [nextCli, "No se encontró Next.js. Ejecuta: npm run setup"],
   [
     pythonExecutable,
-    "No se encontró el entorno virtual del backend en backend/.venv.",
+    "No se encontró el entorno virtual del backend (backend/.venv). Ejecuta: npm run setup",
   ],
 ];
 

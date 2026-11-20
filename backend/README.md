@@ -12,12 +12,40 @@ API FastAPI desacoplada de la fuente IoT mediante `SensorDataProvider`.
 - `GET /api/v1/dashboard/summary`
 - `GET /api/v1/alerts`
 
-Instala `requirements.txt`, copia `.env.example` a `.env` y ejecuta desde esta
-carpeta:
+## Preparación del entorno (Windows, macOS y Linux)
+
+Requiere Python 3.11 o superior. Los comandos de este documento se muestran para
+**PowerShell** (Windows) y para **bash/zsh** (macOS y Linux); son equivalentes. Ejecútelos
+desde esta carpeta (`backend/`).
+
+Windows (PowerShell):
 
 ```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+macOS / Linux (bash o zsh):
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Después de activar el entorno, `python` y `pip` funcionan igual en los tres sistemas
+(en macOS/Linux, sin el entorno activo use `python3` y `pip3`). Para iniciar la API:
+
+```bash
 uvicorn app.main:app --reload
 ```
+
+> En Linux, si `python3 -m venv` falla, instale el paquete del sistema
+> (`sudo apt install python3-venv` en Debian/Ubuntu). En macOS puede instalar Python con
+> `brew install python`.
 
 ## Ingesta MQTT (F2.1)
 
@@ -26,7 +54,7 @@ de entorno `MQTT_*`, reconexión y nueva suscripción automáticas). Para probar
 con el simulador, configure `MQTT_HOST` (y `MQTT_USE_TLS=false` si el bróker es
 local) y ejecute desde esta carpeta:
 
-```powershell
+```bash
 python -m app.ingestion
 ```
 
@@ -44,7 +72,7 @@ contrato está en `docs/arquitectura/contrato_mqtt.md` y el simulador en
 Requiere `DATABASE_URL`. Aplicar las migraciones y crear el primer administrador
 (la contraseña se pide por consola; no hay una por defecto):
 
-```powershell
+```bash
 alembic upgrade head
 python -m app.auth.create_admin --name "Nombre Apellido" --email persona@ejemplo.org
 ```
@@ -89,7 +117,7 @@ y los providers aíslan la procedencia de los datos. Ejecuta pruebas con `pytest
 
 ## Calidad y pruebas
 
-Antes de abrir un PR: `python scripts/ci_local.py` (desde la raíz) ejecuta los mismos pasos del pipeline
+Antes de abrir un PR: `python scripts/ci_local.py` (desde la raíz; en macOS/Linux use `python3` si el entorno no está activo) ejecuta los mismos pasos del pipeline
 (secretos, Ruff, migraciones, pruebas con cobertura, simulador y frontend). Detalle y configuración de
 Azure DevOps en `docs/gestion/integracion_continua.md`. Dependencias de desarrollo:
 `pip install -r backend/requirements-dev.txt`.
