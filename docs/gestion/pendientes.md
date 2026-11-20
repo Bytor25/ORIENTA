@@ -32,6 +32,8 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | B-08 | `npm audit` reporta 6 vulnerabilidades del prototipo, sin revisar; `pip-audit` es informativo | Media | JG |
 | B-09 | Aviso por correo al administrador cuando cambian su contraseña o hay intentos fallidos sobre su cuenta | Baja | JG |
 | B-10 | Revisar el bróker real: TLS, un usuario por estación y ACL por tópico (HU-3.8.3) | Alta | SPK-02 |
+| B-11 | **Contraseña de administrador de demostración fija en `scripts/setup.mjs` (línea 50)**, subida a `develop` por el compañero. El detector de secretos y la prueba `test_the_repository_is_clean_right_now` fallan por eso, y el pipeline de Azure fallará en el paso *Calidad* cuando haya agentes. Opciones: generar una contraseña aleatoria en cada demo (recomendada) o aceptarla con `// secret-scan: allow`. Decidido el 2026-11-20: lo resuelve el compañero | Alta | Compañero |
+| B-12 | `npm run setup` no instala `scikit-learn` (el módulo de calibración lo necesita): hay que correr también `pip install -r backend/requirements.txt`, o añadirlo al script | Media | Compañero |
 
 ## C. Validar con infraestructura real (hoy todo se probó con SQLite y un bróker de desarrollo)
 

@@ -60,7 +60,7 @@ export default function StationMap({ stations }: { stations: PublicStation[] }) 
 
   useEffect(() => {
     if (!container.current || map.current) return;
-    map.current = L.map(container.current, { scrollWheelZoom: false }).setView(RIONEGRO, 12);
+    map.current = L.map(container.current, { scrollWheelZoom: true }).setView(RIONEGRO, 12);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
