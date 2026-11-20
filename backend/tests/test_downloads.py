@@ -154,9 +154,9 @@ def test_json_has_citation_filters_and_records(dl, data):
 
 def test_the_download_has_a_clear_file_name(dl, data):
     job = dl.post(BASE, json=body()).json()
-    assert job["filename"] == "datos_idi-fr-05_2026-11-18_2026-11-18.csv"
+    assert job["filename"] == "datos_orienta_2026-11-18_2026-11-18.csv"
     assert (
-        "datos_idi-fr-05_2026-11-18_2026-11-18.csv"
+        "datos_orienta_2026-11-18_2026-11-18.csv"
         in dl.get(f"{BASE}/{job['id']}/file").headers["content-disposition"]
     )
 

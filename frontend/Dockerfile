@@ -1,7 +1,7 @@
 # Imagen del frontend (Next.js) en modo "standalone" (HU-3.7.2).
 # SIN PROBAR: quien la escribió no tenía Docker. Ver docs/arquitectura/contenedores.md.
 #
-#     docker build -t idi-fr-05/frontend --build-arg NEXT_PUBLIC_API_URL=https://dominio/api/v1 frontend
+#     docker build -t orienta/frontend --build-arg NEXT_PUBLIC_API_URL=https://dominio/api/v1 frontend
 #
 # IMPORTANTE: NEXT_PUBLIC_API_URL se incrusta en el código del navegador al COMPILAR. Cambiarla
 # exige construir la imagen de nuevo; no se puede cambiar con una variable al arrancar.

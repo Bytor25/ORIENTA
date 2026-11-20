@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Leaf size={21} />
           </span>
           <span>
-            <strong className="block text-lg tracking-tight">Monitoreo UCO</strong>
+            <strong className="block text-lg tracking-tight">ORIENTA</strong>
             <small className="text-emerald-100/60">Calidad del aire · Rionegro</small>
           </span>
         </Link>
@@ -136,7 +136,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-20 flex h-16 items-center border-b border-emerald-950/5 bg-mist/90 px-5 backdrop-blur md:hidden">
         <Link href="/" className="flex items-center gap-2 font-bold">
           <Leaf className="text-leaf" />
-          Monitoreo UCO
+          ORIENTA
         </Link>
         {admin ? (
           <button

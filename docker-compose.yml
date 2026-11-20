@@ -9,10 +9,10 @@
 # Orden de arranque: db -> migrate (una vez) -> api e ingesta -> web.
 # Los puertos se publican solo en 127.0.0.1: para exponerlos hace falta un proxy con HTTPS (HU-3.7.4).
 
-name: idi-fr-05
+name: orienta
 
 x-backend: &backend
-  image: idi-fr-05/backend:${IMAGE_TAG:-local}
+  image: orienta/backend:${IMAGE_TAG:-local}
   build:
     context: .
     dockerfile: backend/Dockerfile
@@ -66,13 +66,15 @@ services:
   ingestion:
     <<: *backend
     command: ["python", "-m", "app.ingestion"]
+    healthcheck:
+      disable: true # el healthcheck de la imagen consulta la API (:8000), que la ingesta no sirve
     depends_on:
       migrate:
         condition: service_completed_successfully
     mem_limit: ${INGESTION_MEM_LIMIT:-256m}
 
   web:
-    image: idi-fr-05/frontend:${IMAGE_TAG:-local}
+    image: orienta/frontend:${IMAGE_TAG:-local}
     build:
       context: ./frontend
       args:

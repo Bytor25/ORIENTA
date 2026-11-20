@@ -1,4 +1,4 @@
-# Frontend de Monitoreo Ambiental UCO
+# Frontend de ORIENTA
 
 Aplicacion Next.js (App Router) con TypeScript estricto y organizacion por
 dominio para facilitar la migracion evolutiva hacia la estructura definida en

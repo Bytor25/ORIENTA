@@ -54,7 +54,7 @@ def to_out(job: DownloadRecord) -> DownloadOut:
         format=job.format,
         can_cancel=job.state in ACTIVE_STATES,
         size_bytes=job.size_bytes if generated and job.path else None,
-        filename=f"datos_idi-fr-05_{job.filters.date_from}_{job.filters.date_to}.{job.format}"
+        filename=f"datos_orienta_{job.filters.date_from}_{job.filters.date_to}.{job.format}"
         if generated and job.path
         else None,
         expires_at=job.expires_at,
