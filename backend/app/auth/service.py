@@ -23,6 +23,10 @@ from app.core.exceptions import (
 DEFAULT_SESSION_TTL = timedelta(hours=12)
 DEFAULT_IDLE_TIMEOUT = timedelta(minutes=30)
 
+# La última actividad se anota como mucho una vez por minuto: no hace falta una escritura por
+# petición (B-11) y el margen es mínimo frente al límite de inactividad.
+TOUCH_EVERY = timedelta(seconds=60)
+
 # Mismo mensaje para cualquier fallo: no revela si el correo existe ni si la
 # cuenta está pendiente de activación (RQ-09).
 INVALID_CREDENTIALS = "Correo o contraseña incorrectos"
@@ -101,6 +105,9 @@ class AuthService:
         token = secrets.token_urlsafe(32)
         now = self._now()
         self._store.create_session(_token_hash(token), admin.id, now, now + self._ttl)
+        self._store.purge_sessions(
+            now, self._idle
+        )  # B-11: las que ya no sirven se borran al iniciar sesión
         return token, AdminPrincipal(admin.id, admin.name, admin.email)
 
     def authenticate(self, token: str | None) -> AdminPrincipal | None:
@@ -119,7 +126,8 @@ class AuthService:
         admin = self._store.get_by_id(session.admin_id)
         if admin is None or admin.state != "Active":
             return None
-        self._store.touch_session(key, now)
+        if now - session.last_activity_at >= TOUCH_EVERY:
+            self._store.touch_session(key, now)
         return AdminPrincipal(admin.id, admin.name, admin.email)
 
     def logout(self, token: str | None) -> None:

@@ -44,6 +44,20 @@ class DeleteAccountIn(BaseModel):
     password: str = Field(default="", max_length=256)
 
 
+class AdminListItemOut(BaseModel):
+    id: UUID
+    name: str
+    email: str
+    state: str
+    created_at: datetime | None
+    is_me: bool
+
+
+class UpdateAdminIn(BaseModel):
+    name: str = Field(default="", max_length=300)
+    email: str = Field(default="", max_length=254)
+
+
 class RegisterAdminIn(BaseModel):
     name: str = Field(default="", max_length=300)
     email: str = Field(default="", max_length=254)

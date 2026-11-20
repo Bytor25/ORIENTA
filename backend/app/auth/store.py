@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
 
@@ -28,6 +28,15 @@ class AdminRecord:
     email: str
     password_hash: str | None  # None en cuentas eliminadas
     state: str  # New, Active o Deleted
+
+
+@dataclass(frozen=True)
+class AdminListing:
+    id: uuid.UUID
+    name: str
+    email: str
+    state: str
+    created_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -90,6 +99,16 @@ class AdminStore:
             ).first()
         return self._admin(row) if row else None
 
+    def list_admins(self) -> list[AdminListing]:
+        """Administradores que no están eliminados (V-33), del más antiguo al más nuevo."""
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                sa.select(t.administrador)
+                .where(t.administrador.c.estado != "Deleted")
+                .order_by(t.administrador.c.creado_en, t.administrador.c.nombre)
+            ).all()
+        return [AdminListing(r.id, r.nombre, r.correo, r.estado, _aware(r.creado_en)) for r in rows]
+
     def count_active(self) -> int:
         with self._engine.connect() as conn:
             return conn.execute(
@@ -136,6 +155,20 @@ class AdminStore:
                 .values(ultima_actividad_en=_utc(now))
             )
 
+    def purge_sessions(self, now: datetime, idle_timeout: timedelta) -> int:
+        """Borra las sesiones que ya no sirven: vencidas, revocadas o inactivas más de ``idle_timeout``."""
+        now = _utc(now)
+        with self._engine.begin() as conn:
+            return conn.execute(
+                sa.delete(t.sesion).where(
+                    sa.or_(
+                        t.sesion.c.vence_en <= now,
+                        t.sesion.c.revocada_en.is_not(None),
+                        t.sesion.c.ultima_actividad_en <= now - idle_timeout,
+                    )
+                )
+            ).rowcount
+
     def revoke_session(self, token_hash: str, now: datetime) -> None:
         with self._engine.begin() as conn:
             conn.execute(
@@ -171,7 +204,22 @@ class AdminStore:
                 .values(nombre=name)
             )
 
-    def anonymize(self, admin_id: uuid.UUID, now: datetime, name: str, fake_email: str) -> None:
+    def set_name_and_email(self, admin_id: uuid.UUID, name: str, email: str) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(
+                sa.update(t.administrador)
+                .where(t.administrador.c.id == admin_id)
+                .values(nombre=name, correo=email)
+            )
+
+    def anonymize(
+        self,
+        admin_id: uuid.UUID,
+        now: datetime,
+        name: str,
+        fake_email: str,
+        deleted_by: uuid.UUID | None = None,
+    ) -> None:
         """Eliminación de cuenta (RN-20): se conserva el ID; nombre, correo y contraseña se reemplazan."""
         with self._engine.begin() as conn:
             conn.execute(
@@ -184,7 +232,7 @@ class AdminStore:
                     hash_contrasena=None,
                     hash_contrasena_anterior=None,
                     eliminado_en=_utc(now),
-                    eliminado_por=admin_id,
+                    eliminado_por=deleted_by or admin_id,
                 )
             )
 

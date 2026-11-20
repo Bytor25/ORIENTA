@@ -15,6 +15,7 @@ import {
   Settings2,
   SlidersHorizontal,
   UserRound,
+  Users,
 } from "lucide-react";
 import { useAuth } from "@/features/admin/AuthProvider";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,7 @@ const adminLinks = [
   { href: "/admin/alerts", label: "Alertas", icon: Bell },
   { href: "/admin/sensors", label: "Catálogo de sensores", icon: Cpu },
   { href: "/admin/formats", label: "Formatos MQTT", icon: FileJson },
+  { href: "/admin/administrators", label: "Administradores", icon: Users },
   { href: "/admin/config", label: "Configuración", icon: SlidersHorizontal },
   { href: "/admin/profile", label: "Mi perfil", icon: UserRound },
 ];

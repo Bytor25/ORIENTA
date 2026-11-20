@@ -51,6 +51,9 @@ class PublicService:
     def stations(self):
         return self._repo.list_stations()
 
+    def hidden_stations(self):
+        return self._repo.list_hidden_stations()
+
     def station(self, code: str):
         return self._repo.get_station(code)
 
