@@ -3,7 +3,7 @@
 services:
   mosquitto:
     image: eclipse-mosquitto:2
-    container_name: idi-fr-05-mosquitto-dev
+    container_name: orienta-mosquitto-dev
     ports:
       - "127.0.0.1:1883:1883"
     volumes:

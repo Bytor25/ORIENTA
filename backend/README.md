@@ -1,4 +1,4 @@
-# Backend de Monitoreo Ambiental UCO
+# Backend de ORIENTA
 
 API FastAPI desacoplada de la fuente IoT mediante `SensorDataProvider`.
 

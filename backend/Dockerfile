@@ -2,7 +2,7 @@
 # SIN PROBAR: quien la escribió no tenía Docker. Ver docs/arquitectura/contenedores.md.
 #
 # El contexto de construcción es la RAÍZ del repositorio (no backend/):
-#     docker build -f backend/Dockerfile -t idi-fr-05/backend .
+#     docker build -f backend/Dockerfile -t orienta/backend .
 # porque el backend lee contracts/mqtt/reading.schema.json subiendo tres carpetas desde su código,
 # así que dentro de la imagen se conserva la misma estructura:  /srv/backend  y  /srv/contracts.
 #

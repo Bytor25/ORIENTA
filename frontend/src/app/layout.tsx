@@ -6,7 +6,7 @@ import { MainLayout } from "@/app/layout/MainLayout";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
-  title: "Monitoreo Ambiental UCO",
+  title: "ORIENTA",
   description: "Interfaz institucional para la consulta y visualización de datos ambientales",
 };
 
