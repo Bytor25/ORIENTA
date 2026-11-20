@@ -42,6 +42,12 @@ class PublicStationOut(BaseModel):
     alerts: list[PublicAlertOut]
 
 
+class HiddenStationOut(PublicStationOut):
+    """Estación oculta para el listado del administrador: lleva el ``id`` para sus botones."""
+
+    id: int
+
+
 class SeriesPointOut(BaseModel):
     time: datetime
     average: float

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,11 @@ import { ErrorState, LoadingState } from "@/components/ui/states";
 import { Button, Field, inputClass, PageHeader } from "@/features/admin/ui";
 import { StationSensorsPanel } from "@/features/admin/StationSensorsPanel";
 import type { CatalogSensor } from "@/types/public";
+
+const LocationMap = dynamic(() => import("@/features/map/components/LocationMap"), {
+  ssr: false,
+  loading: () => <div className="h-64 w-full animate-pulse rounded-2xl bg-slate-100" />,
+});
 
 const num = (text: string) => (text.trim() === "" ? null : Number(text.replace(",", ".")));
 
@@ -64,6 +70,22 @@ export function StationFormClient({ id }: { id?: number }) {
       setPlaces(await adminGet<Place[]>(`/admin/geocode?q=${encodeURIComponent(address)}`));
     } catch (e) {
       setError(e instanceof AdminApiError ? e.message : "No se pudo buscar la dirección");
+    }
+  }
+
+  /** Un clic en el mapa completa las coordenadas y busca la dirección (HU-2.3.2); se puede corregir a mano. */
+  async function pickOnMap(latitude: number, longitude: number) {
+    setLat(String(latitude));
+    setLon(String(longitude));
+    setPlaces([]);
+    setError("");
+    try {
+      const place = await adminGet<Place | null>(
+        `/admin/geocode/reverse?lat=${latitude}&lon=${longitude}`,
+      );
+      if (place) setAddress(place.address);
+    } catch {
+      // Sin dirección automática: queda la que ya estaba y se puede escribir a mano.
     }
   }
 
@@ -168,6 +190,19 @@ export function StationFormClient({ id }: { id?: number }) {
               ))}
             </ul>
           )}
+          <div>
+            <p className="mb-1 text-sm font-medium text-slate-700">Ubicación en el mapa</p>
+            <LocationMap
+              label="Mapa para elegir la ubicación de la estación"
+              latitude={num(lat)}
+              longitude={num(lon)}
+              onPick={pickOnMap}
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Haga clic en el mapa para marcar el punto: se completan las coordenadas y la
+              dirección.
+            </p>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Latitud" error={fields.latitude}>
               <input

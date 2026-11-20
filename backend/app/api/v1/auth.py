@@ -57,9 +57,11 @@ NEUTRAL_RECOVERY_MESSAGE = "Si el correo corresponde a una cuenta activa, enviam
 
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
-def forgot_password(body: ForgotPasswordIn, accounts: AccountDep) -> dict[str, str]:
+def forgot_password(
+    body: ForgotPasswordIn, request: Request, accounts: AccountDep
+) -> dict[str, str]:
     """Pide el enlace de recuperación (V-10, paso 1). La respuesta es siempre la misma, exista o no la cuenta."""
-    accounts.request_recovery(body.email)
+    accounts.request_recovery(body.email, request.client.host if request.client else None)
     return {"message": NEUTRAL_RECOVERY_MESSAGE}
 
 

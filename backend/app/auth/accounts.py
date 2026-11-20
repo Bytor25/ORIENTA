@@ -11,10 +11,16 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.auth import passwords
+from app.auth.attempts import LoginAttempts
 from app.auth.mail import EmailSender
 from app.auth.service import AdminPrincipal, AuthService
-from app.auth.store import AdminStore
-from app.core.exceptions import InvalidValidationError, ResourceConflictError
+from app.auth.store import AdminListing, AdminStore
+from app.core.exceptions import (
+    InvalidValidationError,
+    ResourceConflictError,
+    ResourceNotFoundError,
+    TooManyAttemptsError,
+)
 
 log = logging.getLogger("auth.accounts")
 
@@ -48,8 +54,10 @@ class AccountService:
         public_base_url: str,
         policy: RecoveryPolicy = RecoveryPolicy(),
         now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
+        attempts: LoginAttempts | None = None,
     ) -> None:
         self._store, self._auth, self._mailer = store, auth, mailer
+        self._attempts = attempts
         self._base_url = public_base_url.rstrip("/")
         self._policy = policy
         self._now = now_fn
@@ -69,9 +77,25 @@ class AccountService:
                 _fields(new_password="No puede ser igual a la contraseña actual"),
             )
 
-    def change_password(self, admin: AdminPrincipal, current: str, new: str) -> None:
+    def _verify_sensitive(self, admin: AdminPrincipal, password: str):
+        """Comprueba la contraseña actual con límite de intentos (``B-05``). Devuelve el registro o
+        ``None`` si es incorrecta. Mientras esté bloqueado no se comprueba: acertarla no lo salta."""
+        if self._attempts:
+            wait = self._attempts.sensitive_blocked_for(admin.id)
+            if wait.total_seconds() > 0:
+                raise TooManyAttemptsError(int(wait.total_seconds()) + 1)
         record = self._store.get_by_id(admin.id)
-        if record is None or not passwords.verify_password(record.password_hash or "", current):
+        if record is None or not passwords.verify_password(record.password_hash or "", password):
+            if self._attempts:
+                self._attempts.record_sensitive_failure(admin.id)
+            return None
+        if self._attempts:
+            self._attempts.clear_sensitive(admin.id)
+        return record
+
+    def change_password(self, admin: AdminPrincipal, current: str, new: str) -> None:
+        record = self._verify_sensitive(admin, current)
+        if record is None:
             raise InvalidValidationError(
                 "La contraseña actual es incorrecta",
                 _fields(current_password="Contraseña incorrecta"),
@@ -83,7 +107,8 @@ class AccountService:
 
     # -- perfil (V-11, V-12) ---------------------------------------------------------------
 
-    def update_name(self, admin: AdminPrincipal, name: str) -> AdminPrincipal:
+    @staticmethod
+    def _clean_name(name: str) -> str:
         name = " ".join(name.split())
         if not name:
             raise InvalidValidationError(
@@ -93,14 +118,17 @@ class AccountService:
             raise InvalidValidationError(
                 "El nombre es demasiado largo", _fields(name="Máximo 128 caracteres")
             )
+        return name
+
+    def update_name(self, admin: AdminPrincipal, name: str) -> AdminPrincipal:
+        name = self._clean_name(name)
         self._store.set_name(admin.id, name)
         return AdminPrincipal(admin.id, name, admin.email)
 
     def delete_account(self, admin: AdminPrincipal, password: str) -> None:
         """Eliminación de la propia cuenta (V-19). Regla por defecto (``PA-40``): no se puede eliminar
         al último administrador activo, para que la plataforma no se quede sin quién la administre."""
-        record = self._store.get_by_id(admin.id)
-        if record is None or not passwords.verify_password(record.password_hash or "", password):
+        if self._verify_sensitive(admin, password) is None:
             raise InvalidValidationError(
                 "Contraseña incorrecta", _fields(password="Contraseña incorrecta")
             )
@@ -139,11 +167,72 @@ class AccountService:
         log.info("Administrador %s registró la cuenta %s", creator.id, record.id)
         return AdminPrincipal(record.id, record.name, record.email)
 
+    # -- gestión de otros administradores (V-33, V-34, V-35; ``E-03``) --------------------------
+
+    def list_admins(self) -> list[AdminListing]:
+        return self._store.list_admins()
+
+    def _other_admin(self, actor: AdminPrincipal, target_id: uuid.UUID, what: str):
+        """El administrador a gestionar: existe, no está eliminado y no es quien actúa (eso va por
+        *Mi perfil*, que cuida la sesión propia y la regla del último administrador)."""
+        record = self._store.get_by_id(target_id)
+        if record is None or record.state == "Deleted":
+            raise ResourceNotFoundError("El administrador no existe")
+        if record.id == actor.id:
+            raise InvalidValidationError(f"Para {what} su propia cuenta use *Mi perfil*")
+        return record
+
+    def update_other(
+        self, actor: AdminPrincipal, target_id: uuid.UUID, name: str, email: str
+    ) -> AdminListing:
+        """Edita nombre y correo de otro administrador. Si cambia el correo se cierran sus sesiones."""
+        record = self._other_admin(actor, target_id, "editar")
+        name = self._clean_name(name)
+        email = passwords.normalize_email(email)
+        if "@" not in email or len(email) > 254:
+            raise InvalidValidationError(
+                "El correo no es válido", _fields(email="Correo no válido")
+            )
+        if email != record.email:
+            clash = self._store.get_by_email(email)
+            if clash is not None and clash.id != record.id:
+                raise ResourceConflictError(
+                    "Ya existe un administrador con ese correo", _fields(email="Ya está registrado")
+                )
+        self._store.set_name_and_email(record.id, name, email)
+        if email != record.email:
+            self._store.revoke_all_sessions(record.id, self._now())
+        log.info("Administrador %s editó la cuenta %s", actor.id, record.id)
+        return next(a for a in self._store.list_admins() if a.id == record.id)
+
+    def delete_other(self, actor: AdminPrincipal, target_id: uuid.UUID, password: str) -> None:
+        """Elimina (anonimiza, como V-19) a otro administrador pidiendo la contraseña de quien actúa."""
+        record = self._other_admin(actor, target_id, "eliminar")
+        if self._verify_sensitive(actor, password) is None:
+            raise InvalidValidationError(
+                "Contraseña incorrecta", _fields(password="Contraseña incorrecta")
+            )
+        now = self._now()
+        self._store.anonymize(
+            record.id,
+            now,
+            DELETED_NAME,
+            f"eliminado-{uuid.uuid4().hex}@invalid.local",
+            deleted_by=actor.id,
+        )
+        self._store.revoke_all_sessions(record.id, now)
+        log.info("Administrador %s eliminó la cuenta %s", actor.id, record.id)
+
     # -- recuperación de contraseña (V-10) ---------------------------------------------------
 
-    def request_recovery(self, email: str) -> None:
+    def request_recovery(self, email: str, ip: str | None = None) -> None:
         """Siempre termina sin error y sin dar pistas: exista o no la cuenta, la respuesta es la misma
-        (RF-91). Solo cuentas *Active* reciben el enlace. Hay espera entre reenvíos y un máximo por hora."""
+        (RF-91). Solo cuentas *Active* reciben el enlace. Hay espera entre reenvíos y un máximo por hora
+        por cuenta, y un máximo de solicitudes por IP (``B-06``) que también se ignora sin avisar."""
+        if self._attempts:
+            if not self._attempts.recovery_allowed(ip):
+                return
+            self._attempts.record_recovery_request(ip)
         record = self._store.get_by_email(passwords.normalize_email(email))
         if record is None or record.state != "Active":
             return

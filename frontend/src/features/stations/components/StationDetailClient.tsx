@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import { publicApi } from "@/api/services/public";
@@ -12,6 +13,11 @@ import { ReadingsTable } from "@/features/stations/components/ReadingsTable";
 import { useAutoRefresh } from "@/lib/useAutoRefresh";
 import { formatDate, formatNumber } from "@/lib/utils";
 import type { CatalogSensor } from "@/types/public";
+
+const LocationMap = dynamic(() => import("@/features/map/components/LocationMap"), {
+  ssr: false,
+  loading: () => <div className="h-56 w-full animate-pulse rounded-2xl bg-slate-100" />,
+});
 
 export function StationDetailClient({ id }: { id: string }) {
   const {
@@ -74,6 +80,15 @@ export function StationDetailClient({ id }: { id: string }) {
           </span>
         </div>
       </header>
+
+      {hasLocation && (
+        <LocationMap
+          label={`Ubicación de ${station.name}`}
+          latitude={station.latitude}
+          longitude={station.longitude}
+          className="z-0 h-56 w-full overflow-hidden rounded-2xl border border-emerald-950/5 shadow-card"
+        />
+      )}
 
       {station.last_message_at === null && (
         <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">

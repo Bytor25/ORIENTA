@@ -133,6 +133,9 @@ stages:
         displayName: Contenedores (construir y arrancar)
         timeoutInMinutes: 30
         continueOnError: true
+        # Solo en pushes a develop y main, no en cada PR: es el trabajo más largo y el plan gratuito
+        # tiene 1.800 minutos al mes con un solo trabajo a la vez. (En PR, Build.Reason = PullRequest.)
+        condition: ne(variables['Build.Reason'], 'PullRequest')
         steps:
           - script: |
               set -euo pipefail

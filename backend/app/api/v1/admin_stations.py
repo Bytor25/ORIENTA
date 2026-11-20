@@ -4,7 +4,8 @@ interfaz no basta (``RNF-03``, ``RQ-01``)."""
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import AdminDep, GeocoderDep, StationServiceDep
+from app.api.deps import AdminDep, GeocoderDep, PublicServiceDep, StationServiceDep
+from app.api.v1.public import to_public_station
 from app.schemas.admin import (
     AdminRefOut,
     CreatedStationOut,
@@ -18,6 +19,7 @@ from app.schemas.admin import (
     StationOut,
     UpdateStationIn,
 )
+from app.schemas.public import HiddenStationOut
 from app.stations import state_machine as sm
 from app.stations.models import NewStation, StationChanges, StationRecord
 
@@ -156,6 +158,15 @@ def regenerate_credentials(
     return CredentialsOut(
         username=c.username, password=c.password, topic=c.topic, broker_synced=c.broker_synced
     )
+
+
+@router.get("/hidden-stations", response_model=list[HiddenStationOut])
+def hidden_stations(admin: AdminDep, service: PublicServiceDep) -> list[HiddenStationOut]:
+    """Estaciones ocultas con el aspecto del listado público (HU-3.2.1): solo para administradores."""
+    return [
+        HiddenStationOut(id=v.id, **to_public_station(v).model_dump())
+        for v in service.hidden_stations()
+    ]
 
 
 @router.get("/geocode", response_model=list[PlaceOut])

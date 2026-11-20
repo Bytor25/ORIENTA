@@ -1,9 +1,18 @@
 """Perfil y administradores (V-11, V-12, V-13, V-19). Solo con sesión de administrador."""
 
+import uuid
+
 from fastapi import APIRouter, Response, status
 
 from app.api.deps import AccountDep, AdminDep, SettingsDep
-from app.schemas.admin import AdminOut, DeleteAccountIn, ProfileIn, RegisterAdminIn
+from app.schemas.admin import (
+    AdminListItemOut,
+    AdminOut,
+    DeleteAccountIn,
+    ProfileIn,
+    RegisterAdminIn,
+    UpdateAdminIn,
+)
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -33,3 +42,38 @@ def register_admin(body: RegisterAdminIn, admin: AdminDep, accounts: AccountDep)
     """Registra a otro administrador (V-13). No existe registro público."""
     created = accounts.register_admin(admin, body.name, body.email, body.password)
     return AdminOut(name=created.name, email=created.email)
+
+
+@router.get("/administrators", response_model=list[AdminListItemOut])
+def list_administrators(admin: AdminDep, accounts: AccountDep) -> list[AdminListItemOut]:
+    """Listado de administradores (V-33); las cuentas eliminadas no se muestran."""
+    return [
+        AdminListItemOut(
+            id=a.id,
+            name=a.name,
+            email=a.email,
+            state=a.state,
+            created_at=a.created_at,
+            is_me=a.id == admin.id,
+        )
+        for a in accounts.list_admins()
+    ]
+
+
+@router.patch("/administrators/{admin_id}", response_model=AdminListItemOut)
+def update_administrator(
+    admin_id: uuid.UUID, body: UpdateAdminIn, admin: AdminDep, accounts: AccountDep
+) -> AdminListItemOut:
+    """Edita nombre y correo de otro administrador (V-34)."""
+    a = accounts.update_other(admin, admin_id, body.name, body.email)
+    return AdminListItemOut(
+        id=a.id, name=a.name, email=a.email, state=a.state, created_at=a.created_at, is_me=False
+    )
+
+
+@router.post("/administrators/{admin_id}/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_administrator(
+    admin_id: uuid.UUID, body: DeleteAccountIn, admin: AdminDep, accounts: AccountDep
+) -> None:
+    """Elimina a otro administrador con la contraseña de quien actúa (V-35)."""
+    accounts.delete_other(admin, admin_id, body.password)

@@ -2,7 +2,7 @@
 
 **Propósito:** lista de las User Stories que se deben crear en Azure DevOps (Boards), agrupadas por Épica y Feature según `contexto_azure_devops.md` §8.2.
 **Fuentes:** `contexto_azure_devops.md`, `plataforma_web_descripcion.md` (vistas `V-xx`, `RF-xx`, `RN-xx`, `RNF-xx`) y `contextualizacion.md` (alcance, `PC-xx`, `RG-xx`).
-**Última actualización:** 2026-10-26
+**Última actualización:** 2026-11-19 (alineada con la especificación v6; ver la nota al final)
 
 ---
 
@@ -269,9 +269,9 @@ Las historias de E1 son entregables con valor propio (§8.4: "User Story bajo la
 **Descripción:** Como Investigador, quiero que el sistema marque como "sin datos" los periodos sin lecturas y detecte las estaciones desconectadas, para no confundir la ausencia de datos con un valor cero ni interpolarla.
 **Criterios de aceptación:**
 - Dado una estación que pierde 2 envíos seguidos (más de 60 s), cuando se consulta su histórico, entonces ese periodo aparece como "sin datos", sin interpolar.
-- Dado una estación sin mensajes durante el tiempo de desconexión (propuesto: 5 minutos), cuando se cumple, entonces su estado pasa a desconectada y se genera la alerta *Tiempo sin conexión*.
+- Dado una estación sin mensajes durante el tiempo máximo sin mensajes (10 minutos por defecto, configurable en V-15), cuando se cumple, entonces su estado pasa a *NoData* (*Sin datos*) y se genera la alerta *Tiempo sin conexión*.
 - Dado la medición de huecos y desconexión, cuando se calcula, entonces usa la hora de llegada al servidor y no la marca de tiempo de la estación.
-**Bloqueada por:** `PC-02` (tiempo exacto de desconexión).
+**Bloqueada por:** `PC-02` (confirmar el tiempo exacto; el valor por defecto es de 10 minutos y se configura en V-15).
 
 ## F2.3 Administración de estaciones — Área: Estaciones y sensores — Must
 
@@ -287,7 +287,7 @@ Las historias de E1 son entregables con valor propio (§8.4: "User Story bajo la
 **Descripción:** Como Administrador, quiero registrar una estación con nombre, ubicación, descripción y sensores, para que la plataforma empiece a recibir y mostrar sus datos.
 **Criterios de aceptación:**
 - Dado el listado de estaciones, cuando un administrador pulsa *Crear estación*, entonces se abre el formulario con nombre, ubicación, descripción, sensores del catálogo y red de comunicación.
-- Dado el formulario completo, cuando pulsa *Crear*, entonces la estación queda en estado *Active* y se muestran sus credenciales MQTT y su tópico una sola vez.
+- Dado el formulario completo, cuando pulsa *Crear*, entonces la estación queda en estado *NoData* (*Sin datos*) hasta recibir su primer mensaje, y se muestran sus credenciales MQTT y su tópico una sola vez.
 - Dado la creación, cuando termina, entonces se genera una alerta *Informative* con el administrador involucrado.
 - Dado un campo obligatorio vacío, cuando pulsa *Crear*, entonces se muestra el error y no se crea la estación.
 
@@ -921,12 +921,15 @@ Las historias de E1 son entregables con valor propio (§8.4: "User Story bajo la
 ## F4.2 Estaciones de referencia — Área: Analítica y calibración — Should
 
 **Escenarios de validación de la Feature**
-1. Un administrador registra una estación de la plataforma como referencia.
+1. ~~Un administrador registra una estación de la plataforma como referencia.~~ *(Retirado: V-29 se retiró; en cada calibración se elige directamente cualquier estación registrada, `RN-36`.)*
 2. El sistema alinea en el tiempo las lecturas de la estación a calibrar y la referencia.
 
-> **Aclaración de alcance:** la especificación (V-29) todavía incluye fuentes externas por API, pero `contextualizacion.md` §3.2 y `PC-10` las excluyen. Estas historias se limitan a **estaciones internas registradas**; la gestión de fuentes externas (`RF-281`, `RF-282`) no se crea.
+> **Aclaración de alcance:** la especificación v6 **retiró V-29** (fuentes de referencia): no se usan fuentes externas ni se marca ninguna estación como referencia; en cada calibración el administrador elige, en V-30, cualquier estación registrada (`RN-36`). Se retiran `RF-280` a `RF-284`.
 
-### HU-4.2.1 Registrar una estación como referencia (V-29)
+### HU-4.2.1 Registrar una estación como referencia (V-29) — *Retirada*
+
+> **Retirada** (especificación v6): V-29 y `RF-280` a `RF-284` ya no existen; las estaciones caseras se registran como cualquier otra (V-14) y la referencia se elige en V-30. Se conserva el texto y el identificador por trazabilidad: **no se crea en Azure Boards**.
+
 **Requisitos asociados:** `RF-280`, `RF-283`, `PC-10`, `S-11`
 **Descripción:** Como Administrador, quiero marcar una estación registrada como fuente de referencia, para compararla con otra al calibrar.
 **Criterios de aceptación:**
@@ -949,7 +952,7 @@ Las historias de E1 son entregables con valor propio (§8.4: "User Story bajo la
 1. Un administrador configura una calibración (estación, sensor, variable, referencia, periodo) y entrena RLM y ANN con los mismos datos.
 2. Ve la comparación de ambos modelos por precisión y costo computacional.
 3. El entrenamiento corre en segundo plano y la consulta de datos sigue funcionando.
-4. Guarda el modelo elegido.
+4. Descarga el modelo elegido. Los resultados no se guardan en la plataforma.
 
 ### HU-4.3.1 Configurar una calibración (V-30)
 **Requisitos asociados:** `RF-290`, `RF-296`, `RN-31`, `RNF-06`
@@ -975,7 +978,7 @@ Las historias de E1 son entregables con valor propio (§8.4: "User Story bajo la
 - Dado un entrenamiento terminado, cuando veo los resultados, entonces cada modelo muestra sus métricas de precisión y de costo computacional.
 - Dado los resultados, cuando miro los gráficos, entonces veo valor estimado frente a referencia y las series original, calibrada y de referencia.
 - Dado el modelo recomendado, cuando se destaca, entonces es el de mejor equilibrio según los valores de aceptación.
-- Dado el modelo elegido, cuando pulso *Guardar modelo*, entonces queda guardado con su configuración y métricas y disponible en V-32.
+- Dado el modelo elegido, cuando pulso *Descargar modelo*, entonces se descarga (`.keras` para las redes neuronales; el formato de los demás está por definir, `PA-54`). Los resultados no se guardan: al salir de la vista se pierden (`RN-35`, `PCAL-13`).
 **Bloqueada por:** `PC-17` (métricas y valores de aceptación).
 
 ### HU-4.3.4 Validar los modelos con datos separados
@@ -989,10 +992,13 @@ Las historias de E1 son entregables con valor propio (§8.4: "User Story bajo la
 ## F4.4 Exportación de modelos — Área: Analítica y calibración — Must
 
 **Escenarios de validación de la Feature**
-1. Un administrador lista los modelos, abre uno y ve su configuración y métricas.
-2. Exporta un modelo y el archivo incluye sus metadatos.
+1. ~~Un administrador lista los modelos, abre uno y ve su configuración y métricas.~~ *(Retirado: V-32 se retiró; los modelos no se guardan.)*
+2. Descarga el modelo elegido desde V-30 y el archivo incluye sus metadatos.
 
-### HU-4.4.1 Listar y consultar modelos (V-32)
+### HU-4.4.1 Listar y consultar modelos (V-32) — *Retirada*
+
+> **Retirada** (especificación v6): V-32 y `RF-310` a `RF-314` ya no existen porque los modelos no se guardan en la plataforma (`PCAL-01`, `PCAL-03`, `PCAL-13`). Se conserva el texto y el identificador por trazabilidad: **no se crea en Azure Boards**.
+
 **Requisitos asociados:** `RF-310`, `RF-311`, `RF-313`
 **Descripción:** Como Administrador, quiero ver los modelos guardados con su detalle y poder eliminarlos, para gestionar los que me sirven.
 **Criterios de aceptación:**
@@ -1001,16 +1007,19 @@ Las historias de E1 son entregables con valor propio (§8.4: "User Story bajo la
 - Dado un modelo, cuando hago clic, entonces veo configuración, periodo, métricas y gráficos.
 - Dado un modelo, cuando lo elimino y confirmo, entonces desaparece de la lista.
 
-### HU-4.4.2 Exportar un modelo calibrado
-**Requisitos asociados:** `RF-312`, `PA-54`, `PC-18`
-**Descripción:** Como Administrador, quiero exportar un modelo con sus metadatos, para usarlo fuera de la plataforma.
+### HU-4.4.2 Descargar el modelo elegido
+**Requisitos asociados:** `RF-295`, `PA-54`, `PC-18`
+**Descripción:** Como Administrador, quiero descargar el modelo que elegí en los resultados de la calibración, con sus metadatos, para usarlo fuera de la plataforma.
 **Criterios de aceptación:**
-- Dado un modelo, cuando pulso *Exportar*, entonces descargo un archivo en el formato acordado.
+- Dado el modelo elegido en V-30, cuando pulso *Descargar modelo*, entonces descargo un archivo en el formato acordado.
 - Dado el archivo, cuando lo reviso, entonces incluye variables de entrada con unidades, periodo de entrenamiento y métricas.
 - Dado el modelo exportado, cuando se carga en una herramienta externa, entonces produce el mismo resultado que en la plataforma.
 **Bloqueada por:** `PA-54` / `PC-18` (formato y uso).
 
-### HU-4.4.3 Aplicar un modelo a una estación (propuesto)
+### HU-4.4.3 Aplicar un modelo a una estación (propuesto) — *Retirada*
+
+> **Retirada** (especificación v6): `RF-297` establece que el sistema no aplica los modelos a los datos de la plataforma (`RN-35`). Se conserva el texto y el identificador por trazabilidad: **no se crea en Azure Boards**.
+
 **Requisitos asociados:** `RF-314`, `RN-32`, `PA-53`
 **Descripción:** Como Administrador, quiero aplicar un modelo de calibración a las lecturas de una estación, para ver los valores calibrados.
 **Criterios de aceptación:**
@@ -1031,12 +1040,12 @@ Las historias de E1 son entregables con valor propio (§8.4: "User Story bajo la
 - Dado las variables elegidas, cuando consulto la matriz de correlación, entonces me ayuda a decidir cuáles usar.
 - Dado datos insuficientes en el periodo, cuando intento entrenar, entonces se informa y no inicia.
 
-### HU-4.5.2 Entrenar y guardar un modelo de estimación
+### HU-4.5.2 Entrenar y descargar un modelo de estimación
 **Requisitos asociados:** `RF-303`, `RF-304`, `RNF-11`
-**Descripción:** Como Administrador, quiero ver los resultados de la estimación y guardar el modelo, para reutilizarlo y exportarlo.
+**Descripción:** Como Administrador, quiero ver los resultados de la estimación y descargar el modelo, para descargarlo y usarlo fuera de la plataforma.
 **Criterios de aceptación:**
 - Dado un entrenamiento terminado, cuando veo los resultados, entonces hay métricas y gráficos.
-- Dado el modelo elegido, cuando pulso *Guardar modelo*, entonces queda en V-32 con su configuración y métricas.
+- Dado el modelo elegido, cuando pulso *Descargar modelo*, entonces se descarga. Los resultados no se guardan en la plataforma (`RN-35`).
 **Bloqueada por:** `PC-17` (casos de estimación).
 
 ---
@@ -1046,9 +1055,15 @@ Las historias de E1 son entregables con valor propio (§8.4: "User Story bajo la
 1. **Inconsistencias entre documentos que afectan las historias:**
    - `RF-11` y V-02 de la especificación todavía dicen que el color del marcador es el estado de la estación; `contextualizacion.md` (`PC-22`) lo cambia a los umbrales de las variables. **HU-3.1.2** sigue `contextualizacion.md`; hay que actualizar la especificación.
    - V-27 y `RN-29` de la especificación hablan de un formato único; el contexto establece **un formato por estación**. **HU-2.5.3** sigue el contexto.
-   - V-29 incluye fuentes externas; el contexto las excluye (`PC-10`). **F4.2** las deja fuera.
+   - ~~V-29 incluye fuentes externas~~ **Resuelto en la especificación v6 (`GC-009`):** V-29 y V-32 se retiraron; ver las historias HU-4.2.1, HU-4.4.1 y HU-4.4.3.
    - `RF-47`, `RF-42`, `RF-01`, `RF-08` y otros números no existen en la especificación (se omitieron): no se asocian a historias.
 2. **No cubierto por una historia de usuario:** las alertas por correo y *push* (`RN-22`), el ICA (`PC-04`), los informes (`PC-13`), los microplásticos (`PC-08`) y el firmware/LoRa. Están fuera de alcance.
 3. **Bugs y tareas:** los Bugs se gestionan en el backlog con los requisitos (§6). Las Tasks (≤ 1 día) se crean al planear cada Sprint, no aquí.
 4. **Issues que desbloquean historias:** crear un Issue por cada `PA-xx`/`PC-xx` citado en **Bloqueada por** y vincularlo como *Predecessor*. Los más críticos para el MVP son `PC-02`, `PC-07`, `PC-22`, `S-05`, `PA-24`, `PA-29` y `PA-46`.
 5. **Orden sugerido de creación** (prioridad del documento de contexto, sección 5): F2.1 → F2.2 → F3.1 y F3.2 → F3.3 → F3.4 → F2.3 a F2.5 → F4.x → F2.6 y F3.6 → F3.5 y F2.7. F3.7 a F3.9 y E1 se reparten durante todos los Sprints.
+
+---
+
+# Nota de alineación (2026-11-19)
+
+Este documento había quedado en la versión del 26 de octubre, antes de `GC-009` (27 de octubre). Se alinearon con la especificación v6: una estación nueva queda en *NoData* y no en *Active* (HU-2.3.1); el tiempo máximo sin mensajes es de **10 minutos** por defecto y se configura en V-15 (HU-2.2.5); y en la Épica 4 **no se guardan modelos ni resultados**: se retiraron V-29, V-32 y las historias **HU-4.2.1, HU-4.4.1 y HU-4.4.3** (se conservan marcadas como retiradas y **no se crean en Azure Boards**), y *Guardar modelo* pasó a *Descargar modelo* (HU-4.3.3, HU-4.4.2 y HU-4.5.2). Las historias no son un documento controlado en `gestion_cambios.md`; los cambios de fondo ya están registrados allí.
