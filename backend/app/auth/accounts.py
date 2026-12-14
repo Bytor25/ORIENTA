@@ -1,4 +1,4 @@
-"""Cuenta del administrador: contraseña, perfil, eliminación, registro y recuperación (F3.4, F3.5)."""
+"""Cuenta del administrador: contraseña, perfil, eliminación, registro, activación y recuperación (F3.4, F3.5)."""
 
 from __future__ import annotations
 
@@ -26,6 +26,10 @@ log = logging.getLogger("auth.accounts")
 
 DELETED_NAME = "Usuario no disponible"  # RN-20, PA-40
 INVALID_LINK = "El enlace no es válido: venció, ya se usó o se pidió uno más reciente"
+INVALID_ACTIVATION = (
+    "El enlace de activación no es válido: venció, ya se usó o se envió uno más reciente. "
+    "Pida a un administrador que lo reenvíe"
+)
 
 
 @dataclass(frozen=True)
@@ -35,6 +39,7 @@ class RecoveryPolicy:
     link_ttl: timedelta = timedelta(minutes=30)
     min_resend_wait: timedelta = timedelta(seconds=60)
     max_per_hour: int = 5
+    activation_ttl: timedelta = timedelta(hours=24)  # propuesto (``PA-48``)
 
 
 def _hash(token: str) -> str:
@@ -43,6 +48,18 @@ def _hash(token: str) -> str:
 
 def _fields(**problems: str) -> dict:
     return {"fields": problems}
+
+
+ACTIVATION = "activacion"
+RECOVERY = "recuperacion"
+
+
+@dataclass(frozen=True)
+class Registration:
+    id: uuid.UUID
+    name: str
+    email: str
+    email_sent: bool  # False: la cuenta quedó creada, pero el correo falló y hay que reenviarlo
 
 
 class AccountService:
@@ -141,31 +158,95 @@ class AccountService:
             admin.id, now, DELETED_NAME, f"eliminado-{uuid.uuid4().hex}@invalid.local"
         )
         self._store.revoke_all_sessions(admin.id, now)
+        self._store.invalidate_tokens(admin.id, now)
 
     # -- registrar a otro administrador (V-13) -----------------------------------------------
 
-    def register_admin(
-        self, creator: AdminPrincipal, name: str, email: str, password: str
-    ) -> AdminPrincipal:
-        """La cuenta queda *Active* con la contraseña indicada. Cómo se la comunica el administrador
-        a la persona y si debe cambiarla al primer ingreso sigue abierto (``PA-48``)."""
+    def register_admin(self, creator: AdminPrincipal, name: str, email: str) -> Registration:
+        """La cuenta queda *New*, sin contraseña, y se envía el enlace de activación (RF-120, RF-121).
+        Quien registra nunca conoce la contraseña (``RN-19``)."""
         try:
-            record = self._auth.create_admin(name, email, password)
+            record = self._auth.create_pending_admin(name, email)
         except ResourceConflictError:
             raise ResourceConflictError(
                 "Ya existe un administrador con ese correo", _fields(email="Ya está registrado")
             ) from None
         except InvalidValidationError as exc:
-            if exc.details.get("field") == "password":
-                raise InvalidValidationError(
-                    exc.message,
-                    _fields(password="La contraseña " + "; ".join(exc.details.get("problems", []))),
-                ) from None
             raise InvalidValidationError(
                 exc.message, _fields(name="Nombre y correo válidos son obligatorios")
             ) from None
         log.info("Administrador %s registró la cuenta %s", creator.id, record.id)
-        return AdminPrincipal(record.id, record.name, record.email)
+        sent = self._send_activation(record.id, record.name, record.email)
+        return Registration(record.id, record.name, record.email, sent)
+
+    # -- activación de cuenta (V-36) ----------------------------------------------------------------
+
+    def _send_activation(self, admin_id: uuid.UUID, name: str, email: str) -> bool:
+        token = secrets.token_urlsafe(32)
+        now = self._now()
+        self._store.create_token(
+            admin_id, _hash(token), now, now + self._policy.activation_ttl, ACTIVATION
+        )
+        hours = int(self._policy.activation_ttl.total_seconds() // 3600)
+        return self._deliver(
+            email,
+            "Active su cuenta de ORIENTA",
+            f"Hola {name},\n\nSe creó una cuenta de administrador a su nombre en ORIENTA. Para definir su "
+            f"contraseña y activarla abra este enlace (vale {hours} horas y solo se puede usar una "
+            f"vez):\n\n{self._base_url}/activate?token={token}\n\n"
+            "Si no esperaba este mensaje, ignórelo.",
+        )
+
+    def _deliver(self, to: str, subject: str, body: str) -> bool:
+        """Envía sin dejar que una falla del proveedor rompa la operación. El enlace no se registra."""
+        try:
+            self._mailer.send(to, subject, body)
+        except Exception as exc:  # smtplib, red o TLS
+            log.error("No se pudo enviar el correo «%s»: %s", subject, type(exc).__name__)
+            return False
+        return True
+
+    def resend_activation(self, actor: AdminPrincipal, target_id: uuid.UUID) -> bool:
+        """Reenvía el enlace a una cuenta *New*; el anterior deja de servir (RF-322)."""
+        record = self._other_admin(actor, target_id, "activar")
+        if record.state != "New":
+            raise ResourceConflictError("La cuenta ya está activa")
+        now = self._now()
+        recent = self._store.token_requests_since(record.id, now - timedelta(hours=1), ACTIVATION)
+        if len(recent) >= self._policy.max_per_hour:
+            wait = recent[0] + timedelta(hours=1) - now
+            raise TooManyAttemptsError(int(wait.total_seconds()) + 1)
+        if recent and now - recent[-1] < self._policy.min_resend_wait:
+            wait = recent[-1] + self._policy.min_resend_wait - now
+            raise TooManyAttemptsError(int(wait.total_seconds()) + 1)
+        log.info("Administrador %s reenvió la activación de %s", actor.id, record.id)
+        return self._send_activation(record.id, record.name, record.email)
+
+    def _pending_account(self, token: str):
+        """(enlace, cuenta) si el enlace de activación sirve y la cuenta sigue en *New* (RF-350)."""
+        found = self._valid_token(token, ACTIVATION)
+        record = self._store.get_by_id(found.admin_id) if found else None
+        if record is None or record.state != "New":
+            return None
+        return found, record
+
+    def check_activation_token(self, token: str) -> tuple[str, str] | None:
+        """Nombre y correo para la bienvenida (V-36), o ``None`` si el enlace no sirve."""
+        pending = self._pending_account(token)
+        return (pending[1].name, pending[1].email) if pending else None
+
+    def activate_account(self, token: str, password: str) -> None:
+        pending = self._pending_account(token)
+        if pending is None:
+            raise InvalidValidationError(INVALID_ACTIVATION)
+        found, record = pending
+        self._check_new_password(password, None)
+        now = self._now()
+        if not self._store.use_token(found.id, now) or not self._store.activate(
+            record.id, passwords.hash_password(password), now
+        ):
+            raise InvalidValidationError(INVALID_ACTIVATION)
+        log.info("Cuenta %s activada", record.id)
 
     # -- gestión de otros administradores (V-33, V-34, V-35; ``E-03``) --------------------------
 
@@ -184,8 +265,10 @@ class AccountService:
 
     def update_other(
         self, actor: AdminPrincipal, target_id: uuid.UUID, name: str, email: str
-    ) -> AdminListing:
-        """Edita nombre y correo de otro administrador. Si cambia el correo se cierran sus sesiones."""
+    ) -> tuple[AdminListing, bool | None]:
+        """Edita nombre y correo de otro administrador. Si cambia el correo se cierran sus sesiones y se
+        anulan sus enlaces; si la cuenta está *New* se envía uno al correo nuevo (RF-332). El segundo
+        valor dice si ese correo salió, o ``None`` si no hubo que enviarlo."""
         record = self._other_admin(actor, target_id, "editar")
         name = self._clean_name(name)
         email = passwords.normalize_email(email)
@@ -200,10 +283,15 @@ class AccountService:
                     "Ya existe un administrador con ese correo", _fields(email="Ya está registrado")
                 )
         self._store.set_name_and_email(record.id, name, email)
+        sent = None
         if email != record.email:
-            self._store.revoke_all_sessions(record.id, self._now())
+            now = self._now()
+            self._store.revoke_all_sessions(record.id, now)
+            self._store.invalidate_tokens(record.id, now)
+            if record.state == "New":
+                sent = self._send_activation(record.id, name, email)
         log.info("Administrador %s editó la cuenta %s", actor.id, record.id)
-        return next(a for a in self._store.list_admins() if a.id == record.id)
+        return next(a for a in self._store.list_admins() if a.id == record.id), sent
 
     def delete_other(self, actor: AdminPrincipal, target_id: uuid.UUID, password: str) -> None:
         """Elimina (anonimiza, como V-19) a otro administrador pidiendo la contraseña de quien actúa."""
@@ -221,6 +309,7 @@ class AccountService:
             deleted_by=actor.id,
         )
         self._store.revoke_all_sessions(record.id, now)
+        self._store.invalidate_tokens(record.id, now)
         log.info("Administrador %s eliminó la cuenta %s", actor.id, record.id)
 
     # -- recuperación de contraseña (V-10) ---------------------------------------------------
@@ -237,15 +326,15 @@ class AccountService:
         if record is None or record.state != "Active":
             return
         now = self._now()
-        recent = self._store.recovery_requests_since(record.id, now - timedelta(hours=1))
+        recent = self._store.token_requests_since(record.id, now - timedelta(hours=1))
         if len(recent) >= self._policy.max_per_hour:
             return
         if recent and now - recent[-1] < self._policy.min_resend_wait:
             return
         token = secrets.token_urlsafe(32)
-        self._store.create_recovery_token(record.id, _hash(token), now, now + self._policy.link_ttl)
+        self._store.create_token(record.id, _hash(token), now, now + self._policy.link_ttl)
         minutes = int(self._policy.link_ttl.total_seconds() // 60)
-        self._mailer.send(
+        self._deliver(
             record.email,
             "Recuperación de contraseña",
             f"Hola {record.name},\n\nPara definir una contraseña nueva abra este enlace "
@@ -255,12 +344,13 @@ class AccountService:
         )
 
     def check_recovery_token(self, token: str) -> bool:
-        return self._valid_token(token) is not None
+        return self._valid_token(token, RECOVERY) is not None
 
-    def _valid_token(self, token: str):
-        found = self._store.get_recovery_token(_hash(token)) if token else None
+    def _valid_token(self, token: str, kind: str):
+        found = self._store.get_token(_hash(token)) if token else None
         if (
             found is None
+            or found.kind != kind
             or found.used_at is not None
             or found.invalidated_at is not None
             or self._now() >= found.expires_at
@@ -269,14 +359,14 @@ class AccountService:
         return found
 
     def reset_password(self, token: str, new: str) -> None:
-        found = self._valid_token(token)
+        found = self._valid_token(token, RECOVERY)
         if found is None:
             raise InvalidValidationError(INVALID_LINK)
         record = self._store.get_by_id(found.admin_id)
         if record is None or record.state != "Active":
             raise InvalidValidationError(INVALID_LINK)
         self._check_new_password(new, record.password_hash)
-        if not self._store.use_recovery_token(found.id, self._now()):  # dos usos a la vez: gana uno
+        if not self._store.use_token(found.id, self._now()):  # dos usos a la vez: gana uno
             raise InvalidValidationError(INVALID_LINK)
         self._store.set_password(record.id, passwords.hash_password(new), record.password_hash)
         self._store.revoke_all_sessions(record.id, self._now())

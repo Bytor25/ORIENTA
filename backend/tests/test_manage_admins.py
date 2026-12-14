@@ -40,7 +40,8 @@ def accounts(db_engine, clock, admin) -> AccountService:
 
 @pytest.fixture
 def other(accounts, admin) -> AdminPrincipal:
-    return accounts.register_admin(admin, "Luis Gómez", "luis@ejemplo.org", PASSWORD)
+    record = accounts._auth.create_admin("Luis Gómez", "luis@ejemplo.org", PASSWORD)
+    return AdminPrincipal(record.id, record.name, record.email)
 
 
 def test_the_list_shows_everyone_but_deleted_accounts(accounts, admin, other):
@@ -50,7 +51,8 @@ def test_the_list_shows_everyone_but_deleted_accounts(accounts, admin, other):
 
 
 def test_editing_changes_name_and_email(accounts, admin, other):
-    updated = accounts.update_other(admin, other.id, "  Luis  Pérez ", "Nuevo@Ejemplo.org ")
+    updated, sent = accounts.update_other(admin, other.id, "  Luis  Pérez ", "Nuevo@Ejemplo.org ")
+    assert sent is None  # la cuenta ya está activa: no hay enlace que enviar
     assert updated.name == "Luis Pérez" and updated.email == "nuevo@ejemplo.org"
 
 
@@ -120,9 +122,7 @@ def test_the_endpoints_need_an_administrator_session(api):
 
 
 def test_http_flow_list_edit_delete(admin_api, admin):
-    created = admin_api.post(
-        URL, json={"name": "Luis Gómez", "email": "luis@ejemplo.org", "password": PASSWORD}
-    )
+    created = admin_api.post(URL, json={"name": "Luis Gómez", "email": "luis@ejemplo.org"})
     assert created.status_code == 201
     listing = admin_api.get(URL).json()
     assert [a["is_me"] for a in listing] == [True, False]

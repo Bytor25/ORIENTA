@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     login_window_minutes: int = 15
     login_max_lock_minutes: int = 30
 
-    # Correo (PC-07 abierto). "log" = modo desarrollo: escribe el mensaje en el registro y no envía nada.
+    # Correo (ADR-0017). "log" = modo desarrollo: escribe el mensaje en el registro y no envía nada.
     email_backend: str = "log"  # log o smtp
     smtp_host: str = ""
     smtp_port: int = 587
@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     recovery_link_minutes: int = 30
     recovery_resend_wait_seconds: int = 60
     recovery_max_per_hour: int = 5
+    activation_link_hours: int = 24  # enlace de activación de cuenta (V-36, PA-48)
 
     # Descarga de archivos (V-05). Límites propuestos: PA-46 sigue abierto.
     downloads_dir: str = "var/downloads"

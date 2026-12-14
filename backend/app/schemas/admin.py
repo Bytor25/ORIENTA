@@ -51,6 +51,7 @@ class AdminListItemOut(BaseModel):
     state: str
     created_at: datetime | None
     is_me: bool
+    email_sent: bool | None = None  # solo al editar el correo de una cuenta pendiente
 
 
 class UpdateAdminIn(BaseModel):
@@ -59,9 +60,31 @@ class UpdateAdminIn(BaseModel):
 
 
 class RegisterAdminIn(BaseModel):
+    """Solo nombre y correo (RF-120): la contraseña la define el nuevo administrador (V-36)."""
+
     name: str = Field(default="", max_length=300)
     email: str = Field(default="", max_length=254)
-    password: str = Field(default="", max_length=256)
+
+
+class RegisteredAdminOut(BaseModel):
+    name: str
+    email: str
+    email_sent: bool
+
+
+class ActivationCheckOut(BaseModel):
+    valid: bool
+    name: str | None = None
+    email: str | None = None
+
+
+class ActivateIn(BaseModel):
+    token: str = Field(default="", max_length=200)
+    new_password: str = Field(default="", max_length=256)
+
+
+class ResendActivationOut(BaseModel):
+    email_sent: bool
 
 
 class StationOut(BaseModel):

@@ -123,6 +123,7 @@ def get_account_service(
             timedelta(minutes=settings.recovery_link_minutes),
             timedelta(seconds=settings.recovery_resend_wait_seconds),
             settings.recovery_max_per_hour,
+            timedelta(hours=settings.activation_link_hours),
         ),
         attempts=attempts,
     )
