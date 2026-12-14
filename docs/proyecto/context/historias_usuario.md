@@ -715,14 +715,17 @@ Las historias de E1 son entregables con valor propio (§8.4: "User Story bajo la
 3. Un administrador elimina su cuenta y sus datos personales quedan anonimizados.
 
 ### HU-3.5.1 Registrar a otro administrador (V-13)
-**Requisitos asociados:** `RF-120`, `RF-121`, `RF-122`, `RF-125`, `RN-11`, `RN-12`, `PA-48`
-**Descripción:** Como Administrador, quiero registrar a un nuevo administrador con nombre, correo y contraseña, para que otra persona pueda ayudar a operar la plataforma.
+**Requisitos asociados:** `RF-120`, `RF-121`, `RF-122`, `RF-125`, `RF-322`, `RF-332`, `RF-350` a `RF-353`, `RN-11`, `RN-12`, `RN-19`, `PA-48`
+**Descripción:** Como Administrador, quiero registrar a un nuevo administrador con nombre y correo, para que otra persona pueda ayudar a operar la plataforma sin que yo conozca su contraseña.
 **Criterios de aceptación:**
-- Dado el formulario, cuando ingreso datos válidos, entonces la cuenta queda *Active* con rol `admin` y puede iniciar sesión.
+- Dado el formulario, cuando ingreso nombre y correo válidos, entonces la cuenta queda *New* con rol `admin` y se envía el enlace de activación a ese correo.
 - Dado un correo ya registrado, cuando registro, entonces se muestra el error.
-- Dado una contraseña que incumple la política (`RN-14`), cuando registro, entonces se rechaza.
+- Dado una cuenta *New*, cuando intenta iniciar sesión, entonces se rechaza con el mismo mensaje que cualquier credencial incorrecta.
+- Dado un enlace de activación vigente (V-36), cuando la persona define una contraseña que cumple `RN-14`, entonces la cuenta pasa a *Active* y puede iniciar sesión.
+- Dado un enlace usado, vencido (24 h) o reemplazado, cuando se abre, entonces se indica que no es válido.
+- Dado una cuenta *New*, cuando reenvío el enlace desde V-33, entonces el anterior deja de servir.
 - Dado un visitante, cuando intenta abrir V-13, entonces se rechaza (no hay registro público).
-**Bloqueada por:** `PA-48` (cómo se comunica la contraseña y si debe cambiarse al primer ingreso).
+**Por validar:** `PA-48` (vigencia del enlace de 24 horas y reenvío: propuestos).
 
 ### HU-3.5.2 Consultar y editar mi perfil (V-11, V-12)
 **Requisitos asociados:** `RF-100`, `RF-101`, `RF-110`

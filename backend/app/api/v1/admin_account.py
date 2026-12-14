@@ -11,6 +11,8 @@ from app.schemas.admin import (
     DeleteAccountIn,
     ProfileIn,
     RegisterAdminIn,
+    RegisteredAdminOut,
+    ResendActivationOut,
     UpdateAdminIn,
 )
 
@@ -37,11 +39,23 @@ def delete_account(
     response.delete_cookie(settings.session_cookie_name, path="/")
 
 
-@router.post("/administrators", response_model=AdminOut, status_code=status.HTTP_201_CREATED)
-def register_admin(body: RegisterAdminIn, admin: AdminDep, accounts: AccountDep) -> AdminOut:
-    """Registra a otro administrador (V-13). No existe registro público."""
-    created = accounts.register_admin(admin, body.name, body.email, body.password)
-    return AdminOut(name=created.name, email=created.email)
+@router.post(
+    "/administrators", response_model=RegisteredAdminOut, status_code=status.HTTP_201_CREATED
+)
+def register_admin(
+    body: RegisterAdminIn, admin: AdminDep, accounts: AccountDep
+) -> RegisteredAdminOut:
+    """Registra a otro administrador (V-13) y le envía el enlace de activación. No hay registro público."""
+    created = accounts.register_admin(admin, body.name, body.email)
+    return RegisteredAdminOut(name=created.name, email=created.email, email_sent=created.email_sent)
+
+
+@router.post("/administrators/{admin_id}/resend-activation", response_model=ResendActivationOut)
+def resend_activation(
+    admin_id: uuid.UUID, admin: AdminDep, accounts: AccountDep
+) -> ResendActivationOut:
+    """Reenvía el enlace de activación de una cuenta pendiente (RF-322)."""
+    return ResendActivationOut(email_sent=accounts.resend_activation(admin, admin_id))
 
 
 @router.get("/administrators", response_model=list[AdminListItemOut])
@@ -65,9 +79,15 @@ def update_administrator(
     admin_id: uuid.UUID, body: UpdateAdminIn, admin: AdminDep, accounts: AccountDep
 ) -> AdminListItemOut:
     """Edita nombre y correo de otro administrador (V-34)."""
-    a = accounts.update_other(admin, admin_id, body.name, body.email)
+    a, email_sent = accounts.update_other(admin, admin_id, body.name, body.email)
     return AdminListItemOut(
-        id=a.id, name=a.name, email=a.email, state=a.state, created_at=a.created_at, is_me=False
+        id=a.id,
+        name=a.name,
+        email=a.email,
+        state=a.state,
+        created_at=a.created_at,
+        is_me=False,
+        email_sent=email_sent,
     )
 
 

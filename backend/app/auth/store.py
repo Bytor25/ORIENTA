@@ -47,6 +47,7 @@ class RecoveryToken:
     expires_at: datetime
     used_at: datetime | None
     invalidated_at: datetime | None
+    kind: str
 
 
 @dataclass(frozen=True)
@@ -68,7 +69,7 @@ class AdminStore:
         return AdminRecord(row.id, row.nombre, row.correo, row.hash_contrasena, row.estado)
 
     def create_admin(
-        self, name: str, email: str, password_hash: str, state: str, now: datetime
+        self, name: str, email: str, password_hash: str | None, state: str, now: datetime
     ) -> AdminRecord:
         admin_id = uuid.uuid4()
         with self._engine.begin() as conn:
@@ -196,6 +197,16 @@ class AdminStore:
                 .values(hash_contrasena=new_hash, hash_contrasena_anterior=previous_hash)
             )
 
+    def activate(self, admin_id: uuid.UUID, password_hash: str, now: datetime) -> bool:
+        """New -> Active con su contraseña. False si la cuenta ya no estaba en *New*."""
+        with self._engine.begin() as conn:
+            result = conn.execute(
+                sa.update(t.administrador)
+                .where(t.administrador.c.id == admin_id, t.administrador.c.estado == "New")
+                .values(estado="Active", hash_contrasena=password_hash, activado_en=_utc(now))
+            )
+        return result.rowcount == 1
+
     def set_name(self, admin_id: uuid.UUID, name: str) -> None:
         with self._engine.begin() as conn:
             conn.execute(
@@ -236,31 +247,46 @@ class AdminStore:
                 )
             )
 
-    # -- recuperación de contraseña -------------------------------------------------
+    # -- enlaces de cuenta (recuperación y activación) --------------------------------
 
-    def create_recovery_token(
-        self, admin_id: uuid.UUID, token_hash: str, now: datetime, expires_at: datetime
+    @staticmethod
+    def _invalidate(conn, admin_id: uuid.UUID, now: datetime) -> None:
+        conn.execute(
+            sa.update(t.token_recuperacion)
+            .where(
+                t.token_recuperacion.c.administrador_id == admin_id,
+                t.token_recuperacion.c.usado_en.is_(None),
+                t.token_recuperacion.c.invalidado_en.is_(None),
+            )
+            .values(invalidado_en=_utc(now))
+        )
+
+    def invalidate_tokens(self, admin_id: uuid.UUID, now: datetime) -> None:
+        """Anula los enlaces pendientes: al eliminar la cuenta o cambiar su correo (RF-332, RF-341)."""
+        with self._engine.begin() as conn:
+            self._invalidate(conn, admin_id, now)
+
+    def create_token(
+        self,
+        admin_id: uuid.UUID,
+        token_hash: str,
+        now: datetime,
+        expires_at: datetime,
+        kind: str = "recuperacion",
     ) -> None:
         with self._engine.begin() as conn:
-            conn.execute(
-                sa.update(t.token_recuperacion)
-                .where(
-                    t.token_recuperacion.c.administrador_id == admin_id,
-                    t.token_recuperacion.c.usado_en.is_(None),
-                    t.token_recuperacion.c.invalidado_en.is_(None),
-                )
-                .values(invalidado_en=_utc(now))  # uno nuevo invalida los anteriores
-            )
+            self._invalidate(conn, admin_id, now)  # uno nuevo invalida los anteriores
             conn.execute(
                 sa.insert(t.token_recuperacion).values(
                     administrador_id=admin_id,
                     token_hash=token_hash,
                     creado_en=_utc(now),
                     vence_en=_utc(expires_at),
+                    tipo=kind,
                 )
             )
 
-    def get_recovery_token(self, token_hash: str) -> RecoveryToken | None:
+    def get_token(self, token_hash: str) -> RecoveryToken | None:
         with self._engine.connect() as conn:
             row = conn.execute(
                 sa.select(t.token_recuperacion).where(
@@ -276,9 +302,10 @@ class AdminStore:
             _aware(row.vence_en),
             _aware(row.usado_en),
             _aware(row.invalidado_en),
+            row.tipo,
         )
 
-    def use_recovery_token(self, token_id: int, now: datetime) -> bool:
+    def use_token(self, token_id: int, now: datetime) -> bool:
         """Marca el enlace como usado. False si ya lo estaba (evita usarlo dos veces a la vez)."""
         with self._engine.begin() as conn:
             result = conn.execute(
@@ -292,13 +319,16 @@ class AdminStore:
             )
         return result.rowcount == 1
 
-    def recovery_requests_since(self, admin_id: uuid.UUID, since: datetime) -> list[datetime]:
+    def token_requests_since(
+        self, admin_id: uuid.UUID, since: datetime, kind: str = "recuperacion"
+    ) -> list[datetime]:
         with self._engine.connect() as conn:
             rows = conn.execute(
                 sa.select(t.token_recuperacion.c.creado_en)
                 .where(
                     t.token_recuperacion.c.administrador_id == admin_id,
                     t.token_recuperacion.c.creado_en > _utc(since),
+                    t.token_recuperacion.c.tipo == kind,
                 )
                 .order_by(t.token_recuperacion.c.creado_en)
             ).all()
