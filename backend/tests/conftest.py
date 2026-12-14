@@ -1,4 +1,8 @@
+import os
 from datetime import UTC, datetime, timedelta
+
+# Las pruebas no deben tocar Infisical ni una base real aunque el .env local los configure.
+os.environ.update({"INFISICAL_CLIENT_ID": "", "DB_HOST": "", "DATABASE_URL": ""})
 
 import pytest
 from fastapi.testclient import TestClient

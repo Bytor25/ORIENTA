@@ -51,7 +51,7 @@ def get_engine(settings: Annotated[Settings, Depends(get_settings)]) -> sa.Engin
     if not url:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "La base de datos no está configurada (DATABASE_URL)",
+            "La base de datos no está configurada (DB_HOST o DATABASE_URL)",
         )
     return _engine_for(url)
 
