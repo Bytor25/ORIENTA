@@ -149,9 +149,9 @@ stages:
               docker compose up -d --wait db
               docker compose run --rm migrate
               docker compose up -d api web
-              curl --retry 30 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8000/health
+              curl --retry 30 --retry-delay 2 --retry-connrefused --retry-all-errors -fsS http://127.0.0.1:8000/health
               curl -fsS http://127.0.0.1:8000/api/v1/public/stations
-              curl --retry 30 --retry-delay 2 --retry-connrefused -fsS -o /dev/null http://127.0.0.1:3000/
+              curl --retry 30 --retry-delay 2 --retry-connrefused --retry-all-errors -fsS -o /dev/null http://127.0.0.1:3000/
             displayName: Arrancar y comprobar (base de datos, migraciones, API y web)
           - script: docker compose logs --no-color --tail=200
             displayName: Registros de los contenedores
