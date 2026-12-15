@@ -47,7 +47,7 @@ function python() {
   fail("No se encontró Python 3.12+.");
 }
 
-const DEMO = { name: "Administrador Demo", email: "admin@demo.local", password: "Demo-Admin-2026!" };
+const DEMO = { name: "Administrador Demo", email: "admin@demo.local", password: "Demo-Admin-2026!" }; // secret-scan: allow (credencial de demostración local)
 const DEMO_STATIONS = [
   { code: "est-001", name: "Estación Centro Rionegro", latitude: 6.1519, longitude: -75.3737 },
   { code: "est-002", name: "Estación Campus UCO", latitude: 6.1385, longitude: -75.3855 },

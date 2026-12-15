@@ -17,6 +17,7 @@ import threading
 from datetime import timedelta
 
 from app.config.settings import get_settings
+from app.core.observability import init_sentry
 from app.ingestion.memory import MemoryStore
 from app.ingestion.monitor import BrokerLinkMonitor, ConnectionMonitor
 from app.ingestion.mqtt_client import IncomingMessage, MqttConfig, MqttSubscriber
@@ -42,6 +43,7 @@ def build_store():
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     settings = get_settings()
+    init_sentry(settings)
     if not settings.mqtt_host:
         LOGGER.error("Configure MQTT_HOST (y las demás variables MQTT_*) en el entorno o en .env")
         return 2
