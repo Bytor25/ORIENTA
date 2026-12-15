@@ -67,6 +67,12 @@ decisiones y pendientes: `docs/arquitectura/f2_2_recepcion_validacion.md`. El
 contrato está en `docs/arquitectura/contrato_mqtt.md` y el simulador en
 `simulator/`.
 
+## Base de datos y secretos
+
+La conexión se define con `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `DB_SSLMODE`
+(o con `DATABASE_URL`), en Infisical o en `.env`. Para probarla: `python -m app.db.check_connection`.
+Detalle: `docs/arquitectura/tiger_cloud_e_infisical.md`.
+
 ## Administración de estaciones y acceso (F2.3)
 
 Requiere `DATABASE_URL`. Aplicar las migraciones y crear el primer administrador

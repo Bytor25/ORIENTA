@@ -36,6 +36,7 @@ Sustentados en [`analisis_comparativo_stack.md`](../arquitectura/analisis_compar
 | `ADR-0017` | Proveedor de correo: Gmail en desarrollo, SMTP estándar | Propuesta | `PC-07`, `D-12` | [0017](0017-proveedor-de-correo.md) |
 | `ADR-0016` | Monolito modular con procesos separados | Propuesta | — | [0016](0016-monolito-modular.md) |
 | `ADR-0022` | Descargas en un hilo del servidor mientras llega el *worker* (desvío temporal de `ADR-0010`) | Propuesta | `SPK-05` | [0022](0022-descargas-con-hilo-del-servidor-mientras-llega-el-worker.md) |
+| `ADR-0023` | Base de datos en Tiger Cloud y secretos en Infisical; cambia el alojamiento de `ADR-0006` | Propuesta | `PC`: quién paga Tiger | [0023](0023-tiger-cloud-e-infisical.md) |
 
 ## ADR pendientes de pasar a archivo
 

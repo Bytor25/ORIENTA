@@ -1,11 +1,58 @@
 from functools import lru_cache
 
-from pydantic import SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import SecretStr, model_validator
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+from sqlalchemy import URL
+
+from app.config.infisical import fetch_secrets
+
+
+class InfisicalSource(PydanticBaseSettingsSource):
+    """Secretos de Infisical como fuente de configuración. Sin ``INFISICAL_CLIENT_ID`` no hace
+    nada. Si está configurado y falla, la aplicación no arranca: seguir con los valores locales
+    podría escribir en una base de datos equivocada."""
+
+    def __init__(
+        self, settings_cls: type[BaseSettings], *local: PydanticBaseSettingsSource
+    ) -> None:
+        super().__init__(settings_cls)
+        self._local = local  # en orden de menor a mayor prioridad
+
+    def get_field_value(self, field, field_name):  # exigido por la clase base; no se usa
+        return None, field_name, False
+
+    def __call__(self) -> dict[str, str]:
+        boot: dict = {}
+        for source in self._local:
+            boot.update(source())
+        if not boot.get("infisical_client_id"):
+            return {}
+        required = ("infisical_client_secret", "infisical_project_id", "infisical_environment")
+        missing = [name.upper() for name in required if not boot.get(name)]
+        if missing:
+            raise ValueError(f"Falta configurar para Infisical: {', '.join(missing)}")
+        secrets = fetch_secrets(
+            host=boot.get("infisical_host", ""),
+            client_id=boot["infisical_client_id"],
+            client_secret=boot["infisical_client_secret"],
+            project_id=boot["infisical_project_id"],
+            environment=boot["infisical_environment"],
+            secret_path=boot.get("infisical_secret_path", "/"),
+        )
+        # Solo los nombres que corresponden a un ajuste; los vacíos no pisan el valor local.
+        return {
+            name.lower(): value
+            for name, value in secrets.items()
+            if value
+            and name.lower() in self.settings_cls.model_fields
+            and not name.lower().startswith("infisical_")
+        }
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     app_name: str = "API de ORIENTA"
     api_v1_prefix: str = "/api/v1"
@@ -25,8 +72,23 @@ class Settings(BaseSettings):
     mqtt_ca_file: str = ""
     mqtt_client_id: str = "idi-fr-05-ingestor"
 
-    # Base de datos (PostgreSQL con TimescaleDB). Vacía = ingesta en memoria, solo para desarrollo.
+    # Base de datos (PostgreSQL con TimescaleDB). Se define por partes (DB_HOST y compañía) o con
+    # DATABASE_URL; si hay DB_HOST, las partes mandan. Todo vacío = ingesta en memoria (desarrollo).
     database_url: SecretStr = SecretStr("")
+    db_host: str = ""
+    db_port: int = 5432
+    db_name: str = ""
+    db_user: str = ""
+    db_password: SecretStr = SecretStr("")
+    db_sslmode: str = "require"  # disable para un PostgreSQL local sin TLS
+
+    # Infisical (opcional). Estos valores van en el entorno o en .env, nunca en Infisical.
+    infisical_client_id: str = ""
+    infisical_client_secret: SecretStr = SecretStr("")
+    infisical_project_id: str = ""
+    infisical_environment: str = ""  # slug del ambiente: dev, staging o prod
+    infisical_host: str = "https://app.infisical.com"  # región EU: https://eu.infisical.com
+    infisical_secret_path: str = "/"  # noqa: S105 - es una carpeta, no una clave
 
     # Validación de lecturas (F2.2). Valores propuestos; ver contrato_mqtt.md.
     ingest_timestamp_tolerance_seconds: int = 300  # marca desajustada si difiere más de 5 min
@@ -98,6 +160,40 @@ class Settings(BaseSettings):
     area_lat_max: float = 6.4
     area_lon_min: float = -75.7
     area_lon_max: float = -75.1
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls,
+        init_settings,
+        env_settings,
+        dotenv_settings,
+        file_secret_settings,
+    ):
+        # La primera fuente gana: Infisical está por encima del entorno y de .env.
+        infisical = InfisicalSource(settings_cls, dotenv_settings, env_settings)
+        return init_settings, infisical, env_settings, dotenv_settings, file_secret_settings
+
+    @model_validator(mode="after")
+    def _database_url_from_parts(self) -> "Settings":
+        if not self.db_host:
+            return self
+        password = self.db_password.get_secret_value()
+        parts = {"DB_NAME": self.db_name, "DB_USER": self.db_user, "DB_PASSWORD": password}
+        missing = [name for name, value in parts.items() if not value]
+        if missing:
+            raise ValueError(f"Hay DB_HOST pero falta: {', '.join(missing)}")
+        url = URL.create(
+            "postgresql+psycopg",
+            username=self.db_user,
+            password=password,  # URL.create escapa los caracteres especiales
+            host=self.db_host,
+            port=self.db_port,
+            database=self.db_name,
+            query={"sslmode": self.db_sslmode} if self.db_sslmode else {},
+        )
+        self.database_url = SecretStr(url.render_as_string(hide_password=False))
+        return self
 
     @property
     def allowed_origins(self) -> list[str]:

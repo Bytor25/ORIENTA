@@ -8,9 +8,10 @@ Las tablas son las de ``app/db/tables.py``. Lo propio de PostgreSQL con
 TimescaleDB (hypertables, compresión y agregados continuos) está al final y se
 omite en otros motores (por ejemplo, SQLite en las pruebas).
 
-**Lo de TimescaleDB no se ha ejecutado contra un servidor real** (SPK-03): las
-sentencias siguen la documentación de TimescaleDB 2.x y hay que verificarlas
-antes de producción.
+La compresión y los agregados continuos son de la licencia de TimescaleDB
+(*Community*). Con la edición Apache, la de varios PostgreSQL administrados, se
+crean las hypertables y lo demás se omite. Probado en TimescaleDB 2.x local con
+las dos ediciones; falta medirlo con volumen real (SPK-03).
 """
 
 import sqlalchemy as sa
@@ -165,14 +166,29 @@ def upgrade() -> None:
 
 
 def _timescaledb() -> None:
-    """Hypertables, compresión y agregados continuos (solo PostgreSQL). Sin probar."""
+    """Hypertables, compresión y agregados continuos (solo PostgreSQL)."""
     op.execute("CREATE EXTENSION IF NOT EXISTS timescaledb")
+
+    # Sin conexión (--sql) no se puede preguntar la edición: se genera el esquema completo.
+    complete = (
+        op.get_context().as_sql
+        or op.get_bind().scalar(sa.text("SHOW timescaledb.license")) != "apache"
+    )
 
     # Lecturas: trozos de 7 días; los de más de 7 días se comprimen (ADR-0006).
     op.execute(
         "SELECT create_hypertable('lectura', 'tiempo', "
         "chunk_time_interval => INTERVAL '7 days', if_not_exists => TRUE, migrate_data => TRUE)"
     )
+    # Una fila por mensaje recibido: mucho más pequeña que las lecturas.
+    op.execute(
+        "SELECT create_hypertable('recepcion', 'recibido_en', "
+        "chunk_time_interval => INTERVAL '30 days', if_not_exists => TRUE, migrate_data => TRUE)"
+    )
+
+    if not complete:
+        return
+
     op.execute(
         "ALTER TABLE lectura SET ("
         "timescaledb.compress, "
@@ -180,12 +196,6 @@ def _timescaledb() -> None:
         "timescaledb.compress_orderby = 'tiempo DESC')"
     )
     op.execute("SELECT add_compression_policy('lectura', INTERVAL '7 days', if_not_exists => TRUE)")
-
-    # Una fila por mensaje recibido: mucho más pequeña que las lecturas.
-    op.execute(
-        "SELECT create_hypertable('recepcion', 'recibido_en', "
-        "chunk_time_interval => INTERVAL '30 days', if_not_exists => TRUE, migrate_data => TRUE)"
-    )
 
     # Los agregados continuos no se pueden crear dentro de una transacción.
     with op.get_context().autocommit_block():
