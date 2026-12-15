@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 
 from app.api.deps import AccountDep, AdminDep, AuthDep, SettingsDep
 from app.schemas.admin import (
+    ActivateIn,
+    ActivationCheckOut,
     AdminOut,
     ChangePasswordIn,
     ForgotPasswordIn,
@@ -58,10 +60,12 @@ NEUTRAL_RECOVERY_MESSAGE = "Si el correo corresponde a una cuenta activa, enviam
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
 def forgot_password(
-    body: ForgotPasswordIn, request: Request, accounts: AccountDep
+    body: ForgotPasswordIn, request: Request, tasks: BackgroundTasks, accounts: AccountDep
 ) -> dict[str, str]:
-    """Pide el enlace de recuperación (V-10, paso 1). La respuesta es siempre la misma, exista o no la cuenta."""
-    accounts.request_recovery(body.email, request.client.host if request.client else None)
+    """Pide el enlace de recuperación (V-10, paso 1). La respuesta es siempre la misma, exista o no la
+    cuenta. El correo se envía después de responder: así el tiempo de respuesta tampoco la delata."""
+    ip = request.client.host if request.client else None
+    tasks.add_task(accounts.request_recovery, body.email, ip)
     return {"message": NEUTRAL_RECOVERY_MESSAGE}
 
 
@@ -75,3 +79,18 @@ def check_reset_link(token: str, accounts: AccountDep) -> dict[str, bool]:
 def reset_password(body: ResetPasswordIn, accounts: AccountDep) -> None:
     """Define la contraseña nueva con el enlace (V-10, paso 2)."""
     accounts.reset_password(body.token, body.new_password)
+
+
+@router.get("/activation/check", response_model=ActivationCheckOut)
+def check_activation_link(token: str, accounts: AccountDep) -> ActivationCheckOut:
+    """Indica si el enlace de activación sirve y a quién saluda la pantalla (V-36)."""
+    found = accounts.check_activation_token(token)
+    if found is None:
+        return ActivationCheckOut(valid=False)
+    return ActivationCheckOut(valid=True, name=found[0], email=found[1])
+
+
+@router.post("/activation", status_code=status.HTTP_204_NO_CONTENT)
+def activate_account(body: ActivateIn, accounts: AccountDep) -> None:
+    """El nuevo administrador define su contraseña y la cuenta queda *Active* (RF-352)."""
+    accounts.activate_account(body.token, body.new_password)

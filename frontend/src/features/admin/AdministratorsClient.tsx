@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Pencil, Trash2, UserPlus } from "lucide-react";
+import { Mail, Pencil, Trash2, UserPlus } from "lucide-react";
 import { adminGet, adminSend, AdminApiError } from "@/api/admin";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/states";
@@ -25,6 +25,7 @@ export function AdministratorsClient() {
   const [admins, setAdmins] = useState<AdminItem[]>();
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
 
   const load = useCallback(() => {
     adminGet<AdminItem[]>("/admin/administrators")
@@ -32,6 +33,26 @@ export function AdministratorsClient() {
       .catch((e: Error) => setError(e.message));
   }, []);
   useEffect(load, [load]);
+
+  async function resend(admin: AdminItem) {
+    setNotice(undefined);
+    try {
+      const r = await adminSend<{ email_sent: boolean }>(
+        "POST",
+        `/admin/administrators/${admin.id}/resend-activation`,
+      );
+      setNotice(
+        r.email_sent
+          ? { ok: true, text: `Enlace de activación reenviado a ${admin.email}.` }
+          : { ok: false, text: "No se pudo enviar el correo. Revise la configuración del correo." },
+      );
+    } catch (e) {
+      setNotice({
+        ok: false,
+        text: e instanceof AdminApiError ? e.message : "No fue posible reenviar el enlace",
+      });
+    }
+  }
 
   if (error) return <ErrorState message={error} />;
   if (!admins) return <LoadingState />;
@@ -46,6 +67,18 @@ export function AdministratorsClient() {
           </Button>
         </Link>
       </PageHeader>
+      {notice && (
+        <p
+          role="status"
+          className={
+            notice.ok
+              ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+              : "rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+          }
+        >
+          {notice.text}
+        </p>
+      )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {admins.map((a) => (
           <Card key={a.id}>
@@ -60,6 +93,15 @@ export function AdministratorsClient() {
                 </span>
               )}
             </div>
+            <span
+              className={
+                a.state === "New"
+                  ? "mt-3 inline-block rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"
+                  : "mt-3 inline-block rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600"
+              }
+            >
+              {a.state === "New" ? "Pendiente de activación" : "Activa"}
+            </span>
             <p className="mt-3 text-xs text-slate-400">
               Registrado: {formatDate(a.created_at, true)}
             </p>
@@ -70,6 +112,16 @@ export function AdministratorsClient() {
                 </Link>
               ) : (
                 <>
+                  {a.state === "New" && (
+                    <Button
+                      variant="ghost"
+                      aria-label={`Reenviar enlace de activación a ${a.name}`}
+                      onClick={() => resend(a)}
+                    >
+                      <Mail size={14} className="mr-1 inline" />
+                      Reenviar enlace
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     aria-label={`Editar ${a.name}`}
@@ -97,8 +149,18 @@ export function AdministratorsClient() {
         <EditDialog
           admin={dialog.admin}
           onClose={() => setDialog(null)}
-          onDone={() => {
+          onDone={(emailSent) => {
             setDialog(null);
+            if (emailSent !== null) {
+              setNotice(
+                emailSent
+                  ? { ok: true, text: "Enviamos un enlace de activación al correo nuevo." }
+                  : {
+                      ok: false,
+                      text: "El correo cambió, pero no se pudo enviar el enlace nuevo.",
+                    },
+              );
+            }
             load();
           }}
         />
@@ -140,7 +202,7 @@ function EditDialog({
 }: {
   admin: AdminItem;
   onClose: () => void;
-  onDone: () => void;
+  onDone: (emailSent: boolean | null) => void;
 }) {
   const [name, setName] = useState(admin.name);
   const [email, setEmail] = useState(admin.email);
@@ -149,8 +211,12 @@ function EditDialog({
   async function save() {
     reset();
     try {
-      await adminSend("PATCH", `/admin/administrators/${admin.id}`, { name, email });
-      onDone();
+      const r = await adminSend<{ email_sent: boolean | null }>(
+        "PATCH",
+        `/admin/administrators/${admin.id}`,
+        { name, email },
+      );
+      onDone(r.email_sent);
     } catch (e) {
       fail(e);
     }
@@ -171,8 +237,9 @@ function EditDialog({
           />
         </Field>
         <p className="text-xs text-slate-500">
-          Si cambia el correo, la sesión abierta de esa persona se cierra y debe ingresar con el
-          correo nuevo.
+          {admin.state === "New"
+            ? "Si cambia el correo, el enlace anterior deja de servir y se envía uno al correo nuevo."
+            : "Si cambia el correo, la sesión abierta de esa persona se cierra y debe ingresar con el correo nuevo."}
         </p>
       </div>
       {error && (

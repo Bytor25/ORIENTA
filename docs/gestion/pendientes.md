@@ -27,7 +27,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | B-01 | **Cambiar la clave del WiFi (`WIFI_PASS`) y regenerar la clave de ThingSpeak** (`THINGSPEAK_API_KEY`). Están en el historial del repositorio viejo de GitHub y en tu copia local | **Alta** | Tú |
 | B-02 | Reescribir `diagnosticos.ino` leyendo las claves de un `secrets.h` ignorado por Git; el firmware con claves en texto plano no debe volver a un repositorio | Alta | JG, Elec |
 | B-03 | Detrás de un proxy, configurar `FORWARDED_ALLOW_IPS`: los límites de inicio de sesión y de descargas usan la IP | Alta | JG (al desplegar) |
-| B-04 | **Correo real** (`PC-07`): con `EMAIL_BACKEND=log` los enlaces de recuperación quedan en los registros del servidor. Elegir proveedor y probar SMTP | Alta | Dir |
+| B-04 | **Correo de producción** (`PC-07`): con la cuenta de Gmail del proyecto, activación y recuperación funcionan (probado el 2026-11-25), pero **los mensajes llegan a *spam***. Falta elegir el proveedor de producción y autenticar el dominio (SPF, DKIM, DMARC) | Media | Usuario, D-12 |
 | B-07 | Captcha: probar Turnstile con el servicio real, y decidir si se agrega al inicio de sesión (`RQ-10`) | Media | Dir |
 | B-08 | `npm audit` reporta 6 vulnerabilidades del prototipo, sin revisar; `pip-audit` es informativo | Media | JG |
 | B-09 | Aviso por correo al administrador cuando cambian su contraseña o hay intentos fallidos sobre su cuenta | Baja | JG |
@@ -55,7 +55,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 |----|----------|--------------------|
 | D-01 | `PA-29`: reenvío y vigencia del enlace de recuperación | 30 min, espera de 60 s, máximo 5 por hora |
 | D-02 | `PA-40`: eliminar al último administrador activo | No se permite |
-| D-03 | `PA-48`: cómo se entrega la contraseña de un administrador nuevo | La define quien lo registra; no se obliga a cambiarla |
+| D-03 | `PA-48`: activación de cuentas | Implementada según la especificación: enlace por correo de 24 h, reenviable. Validar esos valores |
 | D-04 | `PA-46`: límites de descarga y captcha | 5 archivos y 20 descargas por IP y hora, 730 días, 1.000.000 de filas, captcha desactivado |
 | D-05 | `PC-14`: **texto de la cita y la licencia** de los archivos (consulta al área legal). **No publicar sin él** | Texto provisional "por definir" |
 | D-06 | `PA-24` / `PC-22`: **valores de los umbrales** y regla del color del mapa | Umbrales de prueba (PM2.5 35 y 75); el color usa el nivel de alerta calculado |
@@ -120,7 +120,7 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 |----|-----------|:------:|------------|
 | I-02 | Identificadores `RG-15` a `RG-17` duplicados en los documentos de riesgos | Baja | JG |
 | I-03 | `R-10` dice "bróker administrado" pero el ADR-0007 decidió Mosquitto propio | Baja | JG |
-| I-04 | Escribir los ADR que faltan: `0011` (aprendizaje automático y exportación de modelos, `SPK-06`) y `0017` (proveedor de correo, `PC-07`). Dependen de decisiones que aún no se toman | Baja | Dir |
+| I-04 | Escribir el ADR que falta: `0011` (aprendizaje automático y exportación de modelos, `SPK-06`). Depende de decisiones que aún no se toman | Baja | Dir |
 | I-05 | Los ADR están en estado *Propuesta*: faltan el aval del director | Media | Dir |
 | I-06 | **El acta real del Release** (hoy hay solo un borrador) y la redacción del documento del trabajo de grado (HU-1.4.1 y 1.4.2) | Media | JG, Dir |
 | I-07 | Varios documentos citan rutas `documentos/…` que ahora son `docs/proyecto/…` | Baja | JG |

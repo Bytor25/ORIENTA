@@ -51,7 +51,7 @@ def get_engine(settings: Annotated[Settings, Depends(get_settings)]) -> sa.Engin
     if not url:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "La base de datos no está configurada (DATABASE_URL)",
+            "La base de datos no está configurada (DB_HOST o DATABASE_URL)",
         )
     return _engine_for(url)
 
@@ -123,6 +123,7 @@ def get_account_service(
             timedelta(minutes=settings.recovery_link_minutes),
             timedelta(seconds=settings.recovery_resend_wait_seconds),
             settings.recovery_max_per_hour,
+            timedelta(hours=settings.activation_link_hours),
         ),
         attempts=attempts,
     )

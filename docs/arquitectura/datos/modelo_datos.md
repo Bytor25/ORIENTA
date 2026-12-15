@@ -107,7 +107,7 @@ El diagrama muestra las entidades principales y los campos clave; el diccionario
 |-------|----------------------|----------------|
 | `administrador` | `id uuid PK`, `nombre`, `correo` (único, **normalizado** en minúsculas y sin espacios, `RQ-57`), `hash_contrasena`, `hash_contrasena_anterior` (para `RN-07`), `estado` (`New`, `Active`, `Deleted`), `creado_en`, `activado_en`, `eliminado_en`, `eliminado_por` | Un solo rol (`admin`, `RN-11`). Estado según §2.1 de la especificación. Al eliminar, `nombre` y `correo` se reemplazan por valores ficticios con UUID (`RN-20`, `RQ-53`) y se conserva `id`. El primer administrador se crea con un comando de despliegue (`RQ-125`) |
 | `sesion` | `id` (SHA-256 del token; **el token solo vive en la cookie**), `administrador_id FK`, `creada_en`, `vence_en`, `ultima_actividad_en`, `revocada_en` | Sesión **en el servidor** para poder invalidarla al cerrar sesión, cambiar la contraseña o eliminar la cuenta (`RQ-07`, `RQ-48`, `RQ-140`). Se entrega en una cookie `HttpOnly` |
-| `token_cuenta` | `id`, `administrador_id FK`, `tipo` (`activacion`, `recuperacion`), `hash_token`, `vence_en`, `usado_en`, `creado_en` | Un solo uso y con vencimiento; solo se guarda el *hash* (`RNF-07`, `RQ-49`, `RQ-141`). Activación: 24 h (propuesto) |
+| `token_recuperacion` (enlaces de cuenta) | `id`, `administrador_id FK`, `tipo` (`activacion`, `recuperacion`), `token_hash`, `creado_en`, `vence_en`, `usado_en`, `invalidado_en` | Un solo uso y con vencimiento; solo se guarda el *hash* (`RNF-07`, `RQ-49`, `RQ-141`). Activación: 24 h (propuesto). Conserva el nombre de la primera versión; `tipo` se añadió en la migración 0009 |
 
 ### 3.2 Catálogo de sensores y variables (V-25, V-26)
 

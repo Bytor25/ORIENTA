@@ -62,23 +62,37 @@ class AuthService:
 
     def create_admin(self, name: str, email: str, password: str) -> AdminRecord:
         """Crea un administrador *Active*. Es el camino del primer administrador
-        (durante el despliegue, ``RQ-125``); el registro por otro administrador
-        con enlace de activación llega con F3.5."""
-        email = passwords.normalize_email(email)
-        name = name.strip()
-        if not name or "@" not in email:
-            raise InvalidValidationError("Nombre y correo válidos son obligatorios")
+        (durante el despliegue, ``RQ-125``); a los demás los registra otro
+        administrador con ``create_pending_admin``."""
+        name, email = self._identity(name, email)
         problems = passwords.password_problems(password)
         if problems:
             raise InvalidValidationError(
                 "La contraseña no cumple la política: " + "; ".join(problems),
                 details={"field": "password", "problems": problems},
             )
-        if self._store.get_by_email(email) is not None:
-            raise ResourceConflictError("Ya existe un administrador con ese correo")
+        self._ensure_free(email)
         return self._store.create_admin(
             name, email, passwords.hash_password(password), "Active", self._now()
         )
+
+    def create_pending_admin(self, name: str, email: str) -> AdminRecord:
+        """Cuenta *New*, sin contraseña: la define su dueño con el enlace de activación (V-36)."""
+        name, email = self._identity(name, email)
+        self._ensure_free(email)
+        return self._store.create_admin(name, email, None, "New", self._now())
+
+    @staticmethod
+    def _identity(name: str, email: str) -> tuple[str, str]:
+        name = " ".join(name.split())
+        email = passwords.normalize_email(email)
+        if not name or len(name) > 128 or "@" not in email or len(email) > 254:
+            raise InvalidValidationError("Nombre y correo válidos son obligatorios")
+        return name, email
+
+    def _ensure_free(self, email: str) -> None:
+        if self._store.get_by_email(email) is not None:
+            raise ResourceConflictError("Ya existe un administrador con ese correo")
 
     # -- sesión -----------------------------------------------------------------
 

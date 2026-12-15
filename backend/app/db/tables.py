@@ -215,8 +215,9 @@ administrador = sa.Table(
     ),
 )
 
-# Enlaces de recuperación de contraseña (V-10). Solo se guarda el SHA-256 del token; vence, se usa
-# una vez y uno nuevo invalida los anteriores (RF-92, RF-93).
+# Enlaces de cuenta: recuperación de contraseña (V-10) y activación (V-36), según ``tipo``. Solo se
+# guarda el SHA-256 del token; vence, se usa una vez y uno nuevo invalida los anteriores (RF-92,
+# RF-93, RF-353).
 token_recuperacion = sa.Table(
     "token_recuperacion",
     metadata,
@@ -232,6 +233,7 @@ token_recuperacion = sa.Table(
     sa.Column("vence_en", sa.DateTime(timezone=True), nullable=False),
     sa.Column("usado_en", sa.DateTime(timezone=True), nullable=True),
     sa.Column("invalidado_en", sa.DateTime(timezone=True), nullable=True),
+    sa.Column("tipo", sa.String(16), nullable=False, server_default="recuperacion"),
 )
 sa.Index(
     "ix_token_recuperacion_admin",

@@ -1,4 +1,4 @@
-"""Envío de correo (``PC-07`` sigue abierto: aún no se ha elegido proveedor).
+"""Envío de correo (``ADR-0017``: Gmail en desarrollo; el de producción depende del dominio, ``D-12``).
 
 Dos implementaciones detrás de un mismo puerto:
 

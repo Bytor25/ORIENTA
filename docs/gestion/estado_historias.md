@@ -19,8 +19,8 @@ Una nota general para todas las historias de interfaz: **ninguna se ha visto en 
 
 | Estado | Historias |
 |--------|:---------:|
-| Validación PO | 50 |
-| En desarrollo | 15 |
+| Validación PO | 51 |
+| En desarrollo | 14 |
 | Nuevo | 25 |
 | Retirada | 3 |
 | **Total** | **93** |
@@ -46,7 +46,7 @@ Una Feature pasa a *Por validar* solo cuando **todas** sus historias están cerr
 | F3.1 Mapa de estaciones por umbrales | 4 | 0 | 0 | 0 | En construcción (todas en Validación PO) |
 | F3.2 Listado y detalle de estaciones con gráficos y tablas | 4 | 3 | 0 | 0 | En construcción |
 | F3.3 Descarga de datos | 3 | 0 | 0 | 0 | En construcción (todas en Validación PO) |
-| F3.4 Inicio de sesión y recuperación de contraseña | 5 | 1 | 0 | 0 | En construcción |
+| F3.4 Inicio de sesión y recuperación de contraseña | 6 | 0 | 0 | 0 | En construcción (todas en Validación PO) |
 | F3.5 Gestión de administradores y perfil | 3 | 0 | 0 | 0 | En construcción (todas en Validación PO) |
 | F3.6 Configuración de umbrales y del sistema | 2 | 0 | 0 | 0 | En construcción (todas en Validación PO) |
 | F3.7 Entornos, CI/CD y despliegue en producción | 0 | 2 | 3 | 0 | En construcción |
@@ -133,11 +133,11 @@ Una Feature pasa a *Por validar* solo cuando **todas** sus historias están cerr
 | HU-3.3.3 Archivos temporales y límites de uso | **Validación PO** | Límites propuestos a confirmar (D-04, `PA-46`) |
 | HU-3.4.1 Iniciar sesión (V-01) | **Validación PO** | — |
 | HU-3.4.2 Cerrar sesión y proteger las vistas de administrador | **Validación PO** | — |
-| HU-3.4.3 Solicitar la recuperación de contraseña (V-10, paso 1) | **En desarrollo** | El enlace llega al registro del servidor, no por correo: falta el proveedor (B-04, `PC-07`) |
+| HU-3.4.3 Solicitar la recuperación de contraseña (V-10, paso 1) | **Validación PO** | Probada con correo real el 2026-11-25; los mensajes llegan a *spam* (B-04). Proveedor de producción por decidir |
 | HU-3.4.4 Restablecer la contraseña desde el enlace (V-10, paso 2) | **Validación PO** | — |
 | HU-3.4.5 Cambiar la contraseña con la sesión iniciada (V-21) | **Validación PO** | — |
 | HU-3.4.6 Almacenar contraseñas de forma segura | **Validación PO** | — |
-| HU-3.5.1 Registrar a otro administrador (V-13) | **Validación PO** | Contraseña definida por quien registra, a confirmar (D-03, `PA-48`) |
+| HU-3.5.1 Registrar a otro administrador (V-13) | **Validación PO** | Activación por correo (V-36) probada con correo real el 2026-11-25; los mensajes llegan a *spam* (B-04). Vigencia del enlace por validar (D-03) |
 | HU-3.5.2 Consultar y editar mi perfil (V-11, V-12) | **Validación PO** | — |
 | HU-3.5.3 Eliminar mi cuenta (V-19) | **Validación PO** | No se elimina al último administrador, a confirmar (D-02, `PA-40`) |
 | HU-3.6.1 Configurar los umbrales de las variables (V-15) | **Validación PO** | Valores por definir (D-06) |
