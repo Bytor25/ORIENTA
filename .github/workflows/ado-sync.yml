@@ -1,0 +1,31 @@
+name: Sincronizar Azure Boards
+
+on:
+  push:
+    branches-ignore:
+      - "dependabot/**"
+
+permissions:
+  contents: read
+
+# Sin "concurrency": GitHub descarta ejecuciones en espera del mismo grupo y se
+# perderían avances. El script es idempotente por SHA, así que no hace falta.
+
+jobs:
+  sincronizar:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node scripts/ado-sync.mjs sincronizar
+        env:
+          ADO_ORG: ${{ vars.ADO_ORG }}
+          ADO_PROJECT: ${{ vars.ADO_PROJECT }}
+          ADO_CERRAR_PADRES: ${{ vars.ADO_CERRAR_PADRES }}
+          ADO_PAT: ${{ secrets.ADO_PAT }}
+          RAMA_PRINCIPAL: ${{ github.event.repository.default_branch }}
+          SHA_ANTES: ${{ github.event.before }}

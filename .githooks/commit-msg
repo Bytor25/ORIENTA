@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node scripts/ado-sync.mjs validar "$1"
