@@ -1,0 +1,23 @@
+name: Mirror to Azure Repos
+
+on:
+  push:
+    branches:
+      - '*' # Sincroniza todas las ramas (o cambia a ['main'] si solo quieres la principal)
+  delete: # También replica si borras una rama o etiqueta
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout completo del repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Necesario para copiar todo el historial de commits
+
+      - name: Push mirror hacia Azure Repos
+        env:
+          AZURE_REPO_URL: ${{ secrets.AZURE_REPO_URL }}
+          AZURE_PAT: ${{ secrets.AZURE_PAT }}
+        run: |
+          git push --mirror https://token:${AZURE_PAT}@${AZURE_REPO_URL}

@@ -1,0 +1,178 @@
+# Integración continua en GitHub Actions (equivalente a azure-pipelines.yml).
+# Verifica calidad, backend, simulador, contenedores y frontend.
+# Los mismos pasos corren en local con:  python scripts/ci_local.py
+# No hay secretos aquí: si hacen falta, van en Settings > Secrets and variables > Actions.
+
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+# Cancela ejecuciones anteriores de la misma rama/PR cuando llega un commit nuevo.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+env:
+  PYTHON_VERSION: "3.13"
+  NODE_VERSION: "22"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  # ------------------------------------------------------------ Calidad de todo el repositorio
+  calidad:
+    name: Calidad (secretos, Ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Instalar Ruff
+        run: python -m pip install ruff==0.17.5
+      - name: Buscar secretos en el repositorio
+        run: python scripts/check_secrets.py
+      - name: Ruff - linter
+        run: ruff check .
+      - name: Ruff - formato
+        run: ruff format --check .
+
+  # ------------------------------------------------------------ Backend
+  backend:
+    name: Backend (migraciones y pruebas)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Instalar dependencias
+        run: python -m pip install -r backend/requirements-dev.txt
+      # Las migraciones suben, coinciden con las tablas del código y bajan.
+      - name: Migraciones (subir, comprobar y bajar)
+        working-directory: backend
+        env:
+          DATABASE_URL: sqlite:///ci_migraciones.db
+        run: |
+          python -m alembic upgrade head
+          python -m alembic check
+          python -m alembic downgrade base
+      # Cobertura mínima 85 %: la norma pide 70 %.
+      - name: Pruebas del backend
+        working-directory: backend
+        run: python -m pytest -q --junitxml=resultados-backend.xml --cov=app --cov-report=xml:coverage.xml --cov-report=term --cov-fail-under=85
+      - name: Publicar resultados y cobertura
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-resultados
+          path: |
+            backend/resultados-backend.xml
+            backend/coverage.xml
+      # Informativo: avisa de vulnerabilidades conocidas sin bloquear (hay que revisarlas).
+      - name: Auditoría de dependencias de Python (informativa)
+        continue-on-error: true
+        run: python -m pip_audit -r backend/requirements.txt
+
+  # ------------------------------------------------------------ Simulador
+  simulador:
+    name: Simulador (pruebas)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: simulator/requirements-dev.txt
+      - name: Instalar dependencias
+        run: python -m pip install -r simulator/requirements-dev.txt
+      - name: Pruebas del simulador
+        working-directory: simulator
+        run: python -m pytest -q --junitxml=resultados-simulador.xml
+      - name: Publicar resultados
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulador-resultados
+          path: simulator/resultados-simulador.xml
+
+  # ------------------------------------------------------------ Contenedores (HU-3.7.2)
+  # Construye las imágenes y arranca la plataforma con PostgreSQL + TimescaleDB real.
+  # Informativo (continue-on-error) hasta que pase una vez; entonces se quita para hacerlo obligatorio.
+  # Solo en pushes a develop y main, no en cada PR: es el trabajo más largo.
+  contenedores:
+    name: Contenedores (construir y arrancar)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir las imágenes
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+          docker compose config --quiet
+          docker compose build
+      - name: Arrancar y comprobar (base de datos, migraciones, API y web)
+        run: |
+          set -euo pipefail
+          docker compose up -d --wait db
+          docker compose run --rm migrate
+          docker compose up -d api web
+          curl --retry 30 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8000/api/v1/public/stations
+          curl --retry 30 --retry-delay 2 --retry-connrefused -fsS -o /dev/null http://127.0.0.1:3000/
+      - name: Registros de los contenedores
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+      - name: Limpiar
+        if: always()
+        run: docker compose down -v
+
+  # ------------------------------------------------------------ Frontend
+  frontend:
+    name: Frontend (ESLint, Prettier, tipos y compilación)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Prettier
+        run: npm run format:check
+      - name: Verificación de tipos (TypeScript)
+        run: npm run typecheck
+      - name: Compilar
+        run: npm run build
+      # Informativo: avisa de vulnerabilidades conocidas sin bloquear (hay que revisarlas).
+      - name: Auditoría de dependencias de npm (informativa)
+        continue-on-error: true
+        run: npm audit --audit-level=high

@@ -1,3 +1,8 @@
+import os
+
+# Las pruebas nunca envían eventos a Sentry, aunque backend/.env tenga un DSN.
+os.environ["SENTRY_DSN"] = ""
+
 from datetime import UTC, datetime, timedelta
 
 import pytest

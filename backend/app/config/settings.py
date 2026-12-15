@@ -92,6 +92,13 @@ class Settings(BaseSettings):
     geocoder_base_url: str = "https://nominatim.openstreetmap.org"
     geocoder_user_agent: str = "idi-fr-05-platform/0.1"
 
+    # Monitoreo de errores con Sentry. Vacío = desactivado (pruebas y entornos sin DSN).
+    sentry_dsn: str = ""
+    sentry_environment: str = "development"
+    # Muestreo de trazas: 1.0 en desarrollo; en producción conviene empezar bajo (0.1).
+    sentry_traces_sample_rate: str = ""  # vacío = valor por entorno
+    sentry_release: str = ""
+
     # Zona en la que se espera ubicar las estaciones (RQ-39); propuesta, ajustable
     area_lat_min: float = 5.9
     area_lat_max: float = 6.4
