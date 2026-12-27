@@ -39,6 +39,13 @@ esta conversación. `backend` y `frontend` pueden ir en paralelo solo con el con
 - Los commits los crea el usuario con `/commit`. No hagas push sin que lo pida.
 - Di qué verificaste y qué no. No declares algo terminado sin haber ejecutado sus pruebas.
 
+## Ramas y elementos de trabajo
+
+- Ramas desde `develop`: `feature/AB123-descripcion-corta` (también `docs/`; `hotfix/` sale de `main`).
+  `AB123` es el elemento de Azure Boards; `/commit` lo toma del nombre de la rama.
+- Si la rama no tiene ID y no se indicó uno, pregunta. `ADO: sin-item` es solo para trabajo sin elemento.
+- Convenciones completas: `documentos/Trabajo_Grado_Documentacion/00-gobierno/convenciones-desarrollo.md`
+
 ## Al compactar
 
 Conserva: historia activa (AB#), contrato acordado, archivos modificados, pruebas que fallan.
