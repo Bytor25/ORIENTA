@@ -32,6 +32,5 @@ ci_migraciones.db
 # Variables del docker-compose (secretos)
 /.env
 
-# documentos/ es un repositorio independiente (con su propio historial); su contenido ya está en docs/proyecto
-/documentos/
+# documentos/Trabajo_Grado_Documentacion es un submódulo (fuente única de verdad, D-73); ver .gitmodules
 /docs/

@@ -1,4 +1,4 @@
-"""Ejecuta en esta máquina los mismos pasos que azure-pipelines.yml (HU-3.7.1).
+"""Ejecuta en esta máquina los mismos pasos que .github/workflows/ci.yml (HU-3.7.1).
 
 Uso, desde la raíz del repositorio:
 

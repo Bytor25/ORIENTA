@@ -33,7 +33,7 @@ Usa el más corto que sea seguro y di cuál elegiste:
 
 ## 4. Construir
 
-- Crea una rama `tipo/AB123-descripcion-corta`.
+- Crea desde `develop` una rama `feature/AB123-descripcion-corta` (`docs/` si es solo documentación; `hotfix/` sale de `main`).
 - Con el contrato cerrado, lanza `backend` y `frontend` en paralelo. Si uno necesita cambiar el contrato, detén ambos.
 - Si hay un proveedor externo, incluye `servicios-externos`.
 - Usa `tester` para integración y extremo a extremo; las pruebas de unidad las escribe quien implementa.

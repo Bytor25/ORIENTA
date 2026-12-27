@@ -1,6 +1,6 @@
 # ADR-0015: Análisis estático y calidad en el pipeline (Ruff, ESLint, Prettier y detector de secretos)
 
-- Estado: Propuesta (implementada en `azure-pipelines.yml`; SonarQube Cloud sigue por decidir)
+- Estado: Propuesta (implementada en `.github/workflows/ci.yml`; SonarQube Cloud sigue por decidir)
 - Fecha: 2026-11-19
 - Decisores: Estudiante 1 y Estudiante 2; avala el Director (Product Owner)
 - Relacionado con: `R-01`, `RNF-02`, `ADR-0020` (Definition of Done), HU-3.7.1, documento fundacional §5.7 y §5.8
