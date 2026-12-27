@@ -27,7 +27,7 @@ Sustentados en [`analisis_comparativo_stack.md`](../arquitectura/analisis_compar
 | `ADR-0005` | Frontend en Next.js (reutiliza el prototipo); reemplaza la propuesta React + Vite | Propuesta | Memoria del contenedor | [0005](0005-frontend-nextjs-reutilizacion.md) |
 | `ADR-0006` | PostgreSQL con TimescaleDB autoalojado; lecturas en formato largo | Propuesta | `SPK-03` | [0006](0006-postgresql-timescaledb.md) |
 | `ADR-0007` | Bróker MQTT propio (Mosquitto 2); cambia `R-10` | Propuesta | `SPK-02` | [0007](0007-broker-mqtt-mosquitto-propio.md) |
-| `ADR-0008` | Visualización con Recharts (reserva de ECharts) | Propuesta | `SPK-04` | [0008](0008-visualizacion-recharts.md) |
+| `ADR-0008` | Visualización con Recharts; **reemplazada por Apache ECharts** (ver actualización 2026-12-27) | Propuesta | `SPK-04` | [0008](0008-visualizacion-recharts.md) |
 | `ADR-0009` | Oracle *Always Free* con VPS de respaldo | Propuesta | `SPK-01` | [0009](0009-despliegue-oracle-always-free.md) |
 | `ADR-0010` | Cola de tareas sobre PostgreSQL | Propuesta | `SPK-05` | [0010](0010-tareas-en-segundo-plano.md) |
 | `ADR-0012` | Mapas con Leaflet y OpenStreetMap; geocodificación con Nominatim | Propuesta | Elegir proveedor de teselas para producción (`PA-45`) | [0012](0012-mapas-y-geocodificacion.md) |

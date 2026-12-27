@@ -1,60 +1,33 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { publicApi } from "@/api/services/public";
+import { TimeSeriesMultiChart, type TimeSeries } from "@/components/charts/TimeSeriesMultiChart";
+import type { TimeGranularity } from "@/components/charts/format";
 import { Card } from "@/components/ui/card";
+import { ChoiceChip, SelectField } from "@/components/ui/form";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
-import { cn } from "@/lib/utils";
 import type { CatalogSensor, PublicStation, RangeKey, SeriesResponse } from "@/types/public";
 
 const RANGES: { key: RangeKey; label: string }[] = [
-  { key: "24h", label: "24 horas" },
+  { key: "24h", label: "Últimas 24 horas" },
   { key: "7d", label: "Semana" },
   { key: "30d", label: "Mes" },
   { key: "1y", label: "Año" },
   { key: "2y", label: "2 años" },
 ];
-const COLORS = [
-  "#128267",
-  "#4d8ed9",
-  "#e08a1e",
-  "#8e5bd9",
-  "#d9534f",
-  "#2fa5a5",
-  "#7a8b2e",
-  "#b0527d",
-];
-
-const TIME_ZONE = "America/Bogota";
-
-function label(ms: number, rangeKey: RangeKey) {
-  const long = rangeKey === "1y" || rangeKey === "2y";
-  return new Intl.DateTimeFormat("es-CO", {
-    timeZone: TIME_ZONE,
-    day: "2-digit",
-    month: "short",
-    ...(rangeKey === "24h"
-      ? { hour: "2-digit", minute: "2-digit" }
-      : long
-        ? { year: "2-digit" }
-        : { hour: "2-digit" }),
-  }).format(new Date(ms));
-}
+/** Detalle del eje de tiempo según el rango: 24 h por minuto, semana y mes por hora, año y 2 años por día. */
+const GRANULARITY: Record<RangeKey, TimeGranularity> = {
+  "24h": "minute",
+  "7d": "hour",
+  "30d": "hour",
+  "1y": "day",
+  "2y": "day",
+};
 
 interface ChartLine {
   id: string;
   name: string;
-  color: string;
   response: SeriesResponse;
   station: string;
 }
@@ -141,7 +114,6 @@ export function HistoryChart({
             result.push({
               id: `${sensorsToLoad[i].key}|${series.station_code}`,
               name,
-              color: COLORS[result.length % COLORS.length],
               response: { ...response, series: [series] },
               station: series.station_code,
             });
@@ -156,168 +128,148 @@ export function HistoryChart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestKey]);
 
-  // Una fila por instante; los intervalos sin datos quedan en null y se ven como hueco (no se interpola).
-  const data = useMemo(() => {
-    const byTime = new Map<number, Record<string, number | null>>();
-    const put = (t: number, id: string, value: number | null) =>
-      byTime.set(t, { ...(byTime.get(t) ?? {}), [id]: value });
-    lines?.forEach((line) => {
-      const step = line.response.interval_seconds * 1000;
-      let previous: number | undefined;
-      line.response.series[0].points.forEach((p) => {
-        const t = new Date(p.time).getTime();
-        // Si falta más de un intervalo, se inserta un vacío para que la línea se corte.
-        if (previous !== undefined && t - previous > step * 1.5)
-          put(previous + step, line.id, null);
-        put(t, line.id, p.average);
-        previous = t;
-      });
-    });
-    return [...byTime.entries()].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ t, ...v }));
-  }, [lines]);
+  // Los intervalos sin datos se cortan en la gráfica (no se interpola): ver TimeSeriesMultiChart.
+  const chartSeries = useMemo<TimeSeries[]>(
+    () =>
+      (lines ?? []).map((line) => ({
+        id: line.id,
+        name: line.name,
+        unit: line.response.unit,
+        intervalMs: line.response.interval_seconds * 1000,
+        points: line.response.series[0].points.map((p) => ({
+          time: new Date(p.time).getTime(),
+          value: p.average,
+        })),
+      })),
+    [lines],
+  );
+  const hasData = chartSeries.some((series) => series.points.length > 0);
 
   if (!catalog.length) return <EmptyState message="Aún no hay sensores en el catálogo" />;
 
-  return (
-    <Card>
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <h2 className="mr-auto font-bold">Histórico</h2>
+  const rangeSelect = (
+    <SelectField label="Rango" value={range} onChange={(e) => setRange(e.target.value as RangeKey)}>
+      {RANGES.map((item) => (
+        <option key={item.key} value={item.key}>
+          {item.label}
+        </option>
+      ))}
+    </SelectField>
+  );
+  const sensorSelect = !comparing && (
+    <SelectField
+      label="Sensor"
+      value={sensor?.key ?? ""}
+      onChange={(e) => {
+        setSensorKey(e.target.value);
+        setVariableKey("");
+      }}
+    >
+      {stationSensors.map((s) => (
+        <option key={s.key} value={s.key}>
+          {s.name}
+        </option>
+      ))}
+    </SelectField>
+  );
+  const variableSelect = (
+    <SelectField
+      label="Variable"
+      value={activeVariable?.key ?? ""}
+      onChange={(e) => setVariableKey(e.target.value)}
+    >
+      {(comparing ? shared : variables).map((v) => (
+        <option key={v.key} value={v.key}>
+          {v.name} ({v.unit})
+        </option>
+      ))}
+    </SelectField>
+  );
+  const compareToggle = canCompare && (
+    <ChoiceChip
+      type="checkbox"
+      checked={compare}
+      onChange={(e) => setCompare(e.target.checked)}
+      className="self-end"
+    >
+      Comparar sensores
+    </ChoiceChip>
+  );
 
-        {canCompare && (
-          <label className="flex items-center gap-2 text-xs text-slate-600">
-            <input
-              type="checkbox"
-              checked={compare}
-              onChange={(e) => setCompare(e.target.checked)}
-            />
-            Comparar sensores
-          </label>
-        )}
+  const chart = error ? (
+    <ErrorState message={error} />
+  ) : !lines ? (
+    <LoadingState label="Cargando gráfico…" />
+  ) : !hasData ? (
+    <EmptyState message="No hay datos para estos filtros" />
+  ) : (
+    <TimeSeriesMultiChart
+      series={chartSeries}
+      granularity={GRANULARITY[range]}
+      yUnit={activeVariable?.unit}
+      ariaLabel={`Histórico de ${activeVariable?.name ?? "la variable"}, ${
+        RANGES.find((item) => item.key === range)?.label.toLowerCase() ?? range
+      }`}
+    />
+  );
 
-        {!comparing && (
-          <label className="text-xs text-slate-500">
-            Sensor
-            <select
-              className="mt-1 block rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm"
-              value={sensor?.key ?? ""}
-              onChange={(e) => {
-                setSensorKey(e.target.value);
-                setVariableKey("");
-              }}
-            >
-              {stationSensors.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-
-        <label className="text-xs text-slate-500">
-          Variable
-          <select
-            className="mt-1 block rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm"
-            value={activeVariable?.key ?? ""}
-            onChange={(e) => setVariableKey(e.target.value)}
-          >
-            {(comparing ? shared : variables).map((v) => (
-              <option key={v.key} value={v.key}>
-                {v.name} ({v.unit})
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {!fixedStation && (
-          <label className="text-xs text-slate-500">
-            Estaciones
-            <select
-              multiple
-              size={Math.min(4, Math.max(2, stations.length))}
-              className="mt-1 block rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm"
-              value={picked}
-              onChange={(e) => setPicked([...e.target.selectedOptions].map((o) => o.value))}
-              aria-describedby="stations-hint"
-            >
-              {stations.map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-            <span id="stations-hint" className="block text-[10px]">
-              Sin selección: todas
-            </span>
-          </label>
-        )}
-      </div>
-
-      <div className="mb-4 flex w-fit flex-wrap rounded-xl bg-slate-100 p-1">
-        {RANGES.map((item) => (
-          <button
-            key={item.key}
-            onClick={() => setRange(item.key)}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-              range === item.key ? "bg-ink text-white" : "text-slate-500 hover:text-ink",
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {error ? (
-        <ErrorState message={error} />
-      ) : !lines ? (
-        <LoadingState label="Cargando gráfico…" />
-      ) : data.length === 0 ? (
-        <EmptyState message="No hay datos para estos filtros" />
-      ) : (
-        <div className="h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-              <CartesianGrid stroke="#e8efec" strokeDasharray="4 4" vertical={false} />
-              <XAxis
-                dataKey="t"
-                type="number"
-                scale="time"
-                domain={["dataMin", "dataMax"]}
-                tickFormatter={(t: number) => label(t, range)}
-                tick={{ fontSize: 11, fill: "#70817c" }}
-                minTickGap={40}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                tick={{ fontSize: 11, fill: "#70817c" }}
-                axisLine={false}
-                tickLine={false}
-                unit={activeVariable ? ` ${activeVariable.unit}` : ""}
-                width={70}
-              />
-              <Tooltip
-                labelFormatter={(t) => label(Number(t), range)}
-                contentStyle={{ borderRadius: 12, border: "1px solid #e5ece9" }}
-              />
-              <Legend wrapperStyle={{ fontSize: 12, paddingTop: 12 }} />
-              {lines.map((line) => (
-                <Line
-                  key={line.id}
-                  dataKey={line.id}
-                  name={line.name}
-                  stroke={line.color}
-                  strokeWidth={2.2}
-                  dot={data.length <= 80 ? { r: 3 } : false} // con pocos puntos se marcan: uno aislado no dibuja línea
-                  connectNulls={false}
-                  type="linear"
-                />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
+  // Detalle de una estación: filtros sueltos arriba y la gráfica en su tarjeta.
+  if (fixedStation) {
+    return (
+      <div className="space-y-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {rangeSelect}
+          {sensorSelect}
+          {variableSelect}
+          {compareToggle}
         </div>
-      )}
+        <Card className="p-4 md:p-6">
+          <h2 className="mb-4 text-xl font-bold leading-7 text-ink">
+            Histórico de {activeVariable?.name ?? "la variable"}
+            {activeVariable ? ` (${activeVariable.unit})` : ""}
+          </h2>
+          {chart}
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <Card className="p-4 md:p-6">
+      <h2 className="text-2xl font-bold leading-8 text-ink">Datos de las estaciones</h2>
+      <p className="mt-1 text-base leading-6 text-ink-soft">
+        {picked.length ? "Estaciones elegidas." : "Promedio de todas las estaciones con datos."}
+      </p>
+      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {rangeSelect}
+        {sensorSelect}
+        {variableSelect}
+      </div>
+      <fieldset className="mt-5">
+        <legend className="mb-1.5 text-base font-bold leading-6 text-ink">
+          Estaciones{" "}
+          <span className="ml-1 text-sm font-normal text-ink-soft">
+            {picked.length ? `${picked.length} elegidas` : "Se incluyen todas"}
+          </span>
+        </legend>
+        <div className="flex flex-wrap gap-2">
+          {stations.map((s) => (
+            <ChoiceChip
+              key={s.code}
+              type="checkbox"
+              checked={picked.includes(s.code)}
+              onChange={(e) =>
+                setPicked((list) =>
+                  e.target.checked ? [...list, s.code] : list.filter((code) => code !== s.code),
+                )
+              }
+            >
+              {s.name}
+            </ChoiceChip>
+          ))}
+        </div>
+      </fieldset>
+      <div className="mt-5 border-t border-line pt-5">{chart}</div>
     </Card>
   );
 }
