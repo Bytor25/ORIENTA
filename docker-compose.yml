@@ -24,6 +24,9 @@ x-backend: &backend
     MQTT_HOST: ${MQTT_HOST:-mosquitto}
     MQTT_PORT: ${MQTT_PORT:-1883}
     MQTT_USE_TLS: ${MQTT_USE_TLS:-false}
+    # Sentry: SENTRY_DSN viene de .env; vacío = desactivado.
+    SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+    SENTRY_RELEASE: ${IMAGE_TAG:-local}
   restart: unless-stopped
 
 services:
@@ -80,6 +83,9 @@ services:
       args:
         # Se incrusta al compilar: el navegador de cada persona llama a esta dirección.
         NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000/api/v1}
+        # Sentry del navegador y del servidor Next.js (también se incrusta al compilar).
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+        SENTRY_RELEASE: ${IMAGE_TAG:-local}
     depends_on:
       api:
         condition: service_healthy

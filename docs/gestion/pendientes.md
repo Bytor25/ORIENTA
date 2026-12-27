@@ -11,9 +11,9 @@ Siglas de la columna *Depende de*: **JG** = Juan (desarrollo), **Dir** = directo
 | ID | Pendiente | Prior. | Depende de |
 |----|-----------|:------:|------------|
 | A-01 | **Conseguir los agentes gratuitos de Microsoft:** la organización ya tiene vinculada la suscripción `209bdf97-…`, pero Azure DevOps avisa que **ya no es válida** (reactivarla en el portal de Azure o elegir otra con *Change billing*, en el mismo directorio de Entra) (*Organization settings → Billing*). Sin eso el pipeline falla con *No hosted parallelism*. Dejar en 0 los trabajos de pago y crear una alerta de presupuesto en Azure | Alta | Org |
-| A-02 | Volver a ejecutar el pipeline (rama `develop`) y **corregir lo que falle** en el agente Linux; es la primera ejecución real | Alta | A-01 |
-| A-04 | Quitar `continueOnError` de *Contenedores* cuando pase una vez, para que sea obligatorio | Media | A-02 |
-| A-05 | Activar la política de rama **Build validation** (obligatoria) en `develop` y `main`. **No antes** de un pipeline en verde: bloquearía todos los PR | Alta | A-02 |
+| A-02 | Ejecutar `ci.yml` en GitHub (rama `develop`) y **corregir lo que falle** en el agente Linux; es la primera ejecución real | Alta | JG |
+| A-04 | Quitar `continue-on-error` de *Contenedores* en `ci.yml` cuando pase una vez, para que sea obligatorio | Media | A-02 |
+| A-05 | Quitar la política **Build validation** de Azure Repos (el pipeline `plataforma-ci` ya no existe) y activar la protección de ramas de GitHub con los trabajos de `ci.yml` como requisito. **Esto último no antes** de una CI en verde | Alta | Org, A-02 |
 | A-06 | Poner `develop` como rama predeterminada para ejecuciones manuales del pipeline | Baja | Org |
 | A-07 | Abrir y completar el **PR pequeño** de `feature/juanda` a `develop` (unión con `main` y retiro del puntero `documentos`) | Alta | JG |
 | A-08 | Crear los *Environments* `pruebas` y `produccion` con aprobación manual en producción (HU-3.7.3) | Media | Org |

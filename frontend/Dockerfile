@@ -1,7 +1,10 @@
+# syntax=docker/dockerfile:1
 # Imagen del frontend (Next.js) en modo "standalone" (HU-3.7.2).
 # SIN PROBAR: quien la escribió no tenía Docker. Ver docs/arquitectura/contenedores.md.
 #
 #     docker build -t orienta/frontend --build-arg NEXT_PUBLIC_API_URL=https://dominio/api/v1 frontend
+#
+# Source maps en Sentry (opcional): agregue  --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN
 #
 # IMPORTANTE: NEXT_PUBLIC_API_URL se incrusta en el código del navegador al COMPILAR. Cambiarla
 # exige construir la imagen de nuevo; no se puede cambiar con una variable al arrancar.
@@ -14,12 +17,19 @@ RUN npm ci
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+# Sentry: el DSN se incrusta al compilar; vacío = desactivado.
+ARG NEXT_PUBLIC_SENTRY_DSN=
+ARG SENTRY_RELEASE=
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN \
+    SENTRY_RELEASE=$SENTRY_RELEASE \
     NEXT_TELEMETRY_DISABLED=1 \
     NEXT_OUTPUT=standalone
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+# El token de Sentry (opcional) llega como secreto: no queda en ninguna capa de la imagen.
+RUN --mount=type=secret,id=sentry_auth_token \
+    SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null)" npm run build
 
 FROM node:22-bookworm-slim AS run
 WORKDIR /app

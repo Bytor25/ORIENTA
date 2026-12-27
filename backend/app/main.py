@@ -8,8 +8,10 @@ from fastapi.responses import JSONResponse
 from app.api.v1.router import api_router
 from app.config.settings import get_settings
 from app.core.exceptions import AppBaseException
+from app.core.observability import init_sentry
 
 settings = get_settings()
+init_sentry(settings)
 
 
 @asynccontextmanager
