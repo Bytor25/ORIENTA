@@ -63,7 +63,7 @@ Desde la raíz del repositorio. **Después de cada paso, si algo falla, copie el
 
 ## 5. Verificación en el pipeline de Azure
 
-El trabajo *Contenedores* de `azure-pipelines.yml` hace los pasos 2 a 5 con un agente que sí trae Docker: construye las imágenes, levanta la base de datos, corre las migraciones, arranca API y web y consulta `/health`, `/api/v1/public/stations` y la página principal. Está en modo **informativo** (`continueOnError`) hasta que pase una vez; entonces se quita para que sea obligatorio. No arranca la ingesta (necesita bróker).
+El trabajo *Contenedores* de `.github/workflows/ci.yml` (solo en pushes a `develop` y `main`) hace los pasos 2 a 5 con un agente que sí trae Docker: construye las imágenes, levanta la base de datos, corre las migraciones, arranca API y web y consulta `/health`, `/api/v1/public/stations` y la página principal. Está en modo **informativo** (`continue-on-error`) hasta que pase una vez; entonces se quita para que sea obligatorio. No arranca la ingesta (necesita bróker).
 
 ## 6. Pendiente
 

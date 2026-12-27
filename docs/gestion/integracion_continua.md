@@ -1,6 +1,6 @@
 # Integración continua (HU-3.7.1)
 
-**Fecha:** 2026-11-19. **Estado:** el pipeline está escrito (`azure-pipelines.yml`) y **todos sus pasos pasan en local** con los mismos comandos (`python scripts/ci_local.py`). **Todavía no se ha ejecutado en Azure DevOps** ni en un agente Linux: hay que crear el pipeline, autorizar el variable group y activar la política de rama (sección 3).
+**Fecha:** 2026-12-15. **Estado:** la integración continua corre en **GitHub Actions** (`.github/workflows/ci.yml`) y sus pasos pasan en local con los mismos comandos (`python scripts/ci_local.py`). `azure-pipelines.yml` se eliminó: duplicaba esos pasos y Azure ejecuta un solo pipeline a la vez, que queda reservado para el despliegue (HU-3.7.3). Si había una política *Build validation* en Azure Repos, hay que quitarla (sección 3).
 
 ## 1. Qué verifica
 
@@ -24,18 +24,20 @@ Las pruebas del propio detector de secretos viven en `backend/tests/test_check_s
 
 ## 2. Cómo se dispara
 
-- **En cada PR hacia `develop` o `main`:** lo dispara la política de rama *Build validation* (sección 3). En Azure Repos Git el bloque `pr:` del YAML **no** se usa, por eso el archivo dice `pr: none`.
-- **En cada push a `develop` o `main`:** es la base del despliegue a `pruebas` (HU-3.7.3).
+- **En cada PR hacia `develop` o `main`:** lo dispara `.github/workflows/ci.yml` (`pull_request`). El trabajo *Contenedores* no corre en PR porque es el más largo.
+- **En cada push a `develop` o `main`:** el mismo workflow (`push`), con *Contenedores* incluido. Es la base del despliegue a `pruebas` (HU-3.7.3).
+- **Resultados:** cada ejecución escribe una tabla de pruebas y cobertura en su página de resumen (`scripts/ci_resumen.py`) y sube los XML como artefactos.
+- **Exigirlo en los PR:** *Settings → Branches → Branch protection rules* en `develop` y `main`, *Require status checks to pass* con los trabajos de `ci.yml`.
 - **En su máquina, antes de abrir el PR:** `python scripts/ci_local.py` (todo) o `python scripts/ci_local.py calidad backend` (solo esos grupos: `calidad`, `backend`, `simulador`, `frontend`). Necesita `pip install -r backend/requirements-dev.txt -r simulator/requirements-dev.txt` y `npm ci` en `frontend/`.
 
-## 3. Lo que hay que configurar en Azure DevOps (no se puede hacer desde el repositorio)
+## 3. Lo que hay que configurar fuera del repositorio
 
-Esto cierra los criterios 2 y 3 de la historia y necesita a alguien con permisos de administrador del proyecto:
+Necesita a alguien con permisos de administrador.
 
-1. **Crear el pipeline:** *Pipelines → New pipeline → Azure Repos Git → Existing Azure Pipelines YAML file →* `/azure-pipelines.yml`. Nombre sugerido: `plataforma-ci`.
-2. **Variable group `plataforma-comun`:** el YAML lo referencia. Debe existir en *Pipelines → Library*, y el pipeline debe tener **permiso de uso** (la primera ejecución pide "Permit"). Si no existe, la ejecución falla al arrancar con "variable group not found". Hoy el pipeline no lee ninguna variable de ese grupo, pero queda listo para los secretos del despliegue (marcarlos como *secret*).
-3. **Agentes:** el pipeline usa `ubuntu-latest` hospedado por Microsoft. Un proyecto privado necesita el *grant* gratuito de trabajos en paralelo (`contexto_azure_devops.md` §10: "se solicitó o debe solicitarse"). Sin él, los trabajos no arrancan.
-4. **Política de rama (*Build validation*)** en `develop` **y** en `main`: *Repos → Branches → … → Branch policies → Build validation → Add*, pipeline `plataforma-ci`, *Trigger: Automatic*, *Policy requirement: **Required***, *Build expiration: Immediately when the source branch is updated*. Con *Required*, **un PR cuyo pipeline falla no se puede completar**.
+1. **Quitar la política *Build validation* de Azure Repos** (en `develop` y en `main`): *Project settings → Repositories → (repositorio) → Policies → Branch Policies → (rama) → Build validation →* menú `⋯` → *Delete*. Sin esto, cada PR queda esperando un pipeline que ya no existe.
+2. **Borrar el pipeline `plataforma-ci`** de *Pipelines* (ya no tiene archivo YAML).
+3. **Proteger las ramas en GitHub** (sección 2) para que los PR no se puedan unir con la CI en rojo.
+4. **Variable group `plataforma-comun`:** se conserva para los secretos del despliegue; hoy ningún paso lo lee.
 5. Plantilla de PR: ya está en `.azuredevops/pull_request_template.md` (incluye la Definition of Done).
 
 ## 4. Decisiones y cambios que trajo
@@ -49,11 +51,11 @@ Esto cierra los criterios 2 y 3 de la historia y necesita a alguien con permisos
 
 | Pendiente | Nota |
 |-----------|------|
-| **Ejecutar el pipeline en Azure** y corregir lo que falle en el agente Linux | Todo se probó en Windows; las diferencias típicas son rutas y saltos de línea |
-| Configurar las 4 cosas de la sección 3 | Requiere permisos de administrador del proyecto |
+| **Ejecutar `ci.yml` en GitHub** y corregir lo que falle en el agente Linux | Todo se probó en Windows y macOS; las diferencias típicas son rutas y saltos de línea. Las acciones se actualizaron a v7 fijadas por SHA, sin ejecutar aún |
+| Configurar lo de la sección 3 | Requiere permisos de administrador |
 | **mypy** (tipos en Python, modo estricto en `ingestion`) | La norma lo pide; aún no se adoptó. Habría que anotar tipos antes |
 | **Docstrings** (`D` de Ruff) y **pre-commit** | La norma los pide; pendientes |
 | **Pruebas del frontend** (Vitest, Playwright) | No hay ninguna: hoy la interfaz solo se verifica compilando y con ESLint |
 | **SonarQube Cloud** (`ADR-015`) | Propuesto en el contexto de Azure; pendiente verificar el límite de líneas del plan gratuito |
 | Auditoría de dependencias | Informativa. `npm audit` ya reporta 6 vulnerabilidades en dependencias del prototipo que no se han revisado |
-| El pipeline no despliega nada | El despliegue a `pruebas` y `produccion` es HU-3.7.3 y depende del servidor |
+| La CI no despliega nada | El despliegue a `pruebas` y `produccion` es HU-3.7.3 y depende del servidor |

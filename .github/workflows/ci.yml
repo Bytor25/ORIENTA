@@ -1,4 +1,4 @@
-# Integración continua en GitHub Actions (equivalente a azure-pipelines.yml).
+# Integración continua (HU-3.7.1): valida en GitHub; Azure solo despliega.
 # Verifica calidad, backend, simulador, contenedores y frontend.
 # Los mismos pasos corren en local con:  python scripts/ci_local.py
 # No hay secretos aquí: si hacen falta, van en Settings > Secrets and variables > Actions.
@@ -18,8 +18,6 @@ concurrency:
 
 permissions:
   contents: read
-  checks: write
-  pull-requests: write
 
 env:
   PYTHON_VERSION: "3.13"
@@ -33,8 +31,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -54,8 +52,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -75,9 +73,12 @@ jobs:
       - name: Pruebas del backend
         working-directory: backend
         run: python -m pytest -q --junitxml=resultados-backend.xml --cov=app --cov-report=xml:coverage.xml --cov-report=term --cov-fail-under=85
+      - name: Resumen de pruebas y cobertura
+        if: ${{ !cancelled() }}
+        run: python scripts/ci_resumen.py --titulo Backend --junit backend/resultados-backend.xml --cobertura backend/coverage.xml
       - name: Publicar resultados y cobertura
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-resultados
           path: |
@@ -94,8 +95,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -105,9 +106,12 @@ jobs:
       - name: Pruebas del simulador
         working-directory: simulator
         run: python -m pytest -q --junitxml=resultados-simulador.xml
+      - name: Resumen de pruebas
+        if: ${{ !cancelled() }}
+        run: python scripts/ci_resumen.py --titulo Simulador --junit simulator/resultados-simulador.xml
       - name: Publicar resultados
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: simulador-resultados
           path: simulator/resultados-simulador.xml
@@ -123,7 +127,7 @@ jobs:
     timeout-minutes: 30
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Construir las imágenes
         run: |
           set -euo pipefail
@@ -156,8 +160,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
