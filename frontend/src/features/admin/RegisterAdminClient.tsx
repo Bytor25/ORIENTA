@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { adminSend, AdminApiError } from "@/api/admin";
+import { Info } from "lucide-react";
+import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Button, Field, inputClass, PageHeader } from "@/features/admin/ui";
+import { Button, ErrorText, Field, inputClass, PageHeader } from "@/features/admin/ui";
 
 /** Registrar a otro administrador (V-13): solo nombre y correo. No hay registro público. */
 export function RegisterAdminClient() {
@@ -42,20 +44,23 @@ export function RegisterAdminClient() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="ADMINISTRACIÓN" title="Registrar administrador" />
-      <Card className="max-w-xl">
-        <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          La persona recibirá un correo con un enlace para definir su contraseña y activar la
-          cuenta. El enlace vale 24 horas; mientras no lo use, la cuenta queda pendiente de
-          activación.
+      <PageHeader title="Registrar administrador" />
+      <Card className="max-w-xl p-4 md:p-6">
+        <p className="mb-4 flex items-start gap-3 rounded-xl bg-cream px-4 py-3 text-base leading-6 text-ink">
+          <Info size={22} className="mt-px shrink-0" aria-hidden="true" />
+          <span>
+            La persona recibirá un correo con un enlace para definir su contraseña y activar la
+            cuenta. El enlace vale 24 horas; mientras no lo use, la cuenta queda pendiente de
+            activación.
+          </span>
         </p>
         {created && (
           <p
             role="status"
             className={
               created.email_sent
-                ? "mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
-                : "mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                ? "mb-4 rounded-xl bg-tint px-4 py-3 text-base text-ink"
+                : "mb-4 rounded-xl bg-cream px-4 py-3 text-base text-ink"
             }
           >
             {created.email_sent
@@ -75,19 +80,13 @@ export function RegisterAdminClient() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </Field>
-          {error && (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          )}
-          <div className="flex gap-2">
+          {error && <ErrorText>{error}</ErrorText>}
+          <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={busy || !name.trim() || !email}>
               {busy ? "Enviando…" : "Registrar"}
             </Button>
-            <Link href="/admin/administrators">
-              <Button type="button" variant="ghost">
-                Cancelar
-              </Button>
+            <Link href="/admin/administrators" className={buttonStyles("secondary")}>
+              Cancelar
             </Link>
           </div>
         </form>

@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { adminGet, adminSend, AdminApiError, type AdminStation } from "@/api/admin";
 import { publicApi } from "@/api/services/public";
+import { Info } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { ChoiceChip, SelectField } from "@/components/ui/form";
 import { ErrorState, LoadingState } from "@/components/ui/states";
-import { Button, Field, inputClass, PageHeader } from "@/features/admin/ui";
+import { Button, ErrorText, Field, inputClass, PageHeader } from "@/features/admin/ui";
 import { ModelCard } from "@/features/calibration/ModelCard";
 import type { ModelInfo, Run, SeriesPayload } from "@/features/calibration/types";
 import { formatDate } from "@/lib/utils";
@@ -190,82 +192,77 @@ export function CalibrationClient() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="ANALÍTICA" title="Calibración de sensores" />
-      <p className="max-w-3xl text-sm text-slate-600">
-        Compare modelos que corrijan la lectura de un sensor de bajo costo con la de otra estación
-        registrada. Los modelos no se aplican a los datos de la plataforma y{" "}
-        <strong>los resultados no se guardan</strong>: descargue el modelo que elija antes de salir.
+      <PageHeader title="Calibración de sensores" />
+      <p className="flex items-start gap-3 rounded-xl bg-cream px-4 py-3 text-base leading-6 text-ink">
+        <Info size={22} className="mt-px shrink-0" aria-hidden="true" />
+        Los resultados no se guardan: descarga el modelo que elijas antes de salir.
       </p>
 
-      <Card>
-        <form onSubmit={start} className="space-y-6">
-          <div className="grid gap-6 lg:grid-cols-2">
-            <fieldset className="space-y-3">
-              <legend className="text-sm font-bold text-slate-800">1. Qué se calibra</legend>
-              <Field label="Estación">
-                <select
-                  className={inputClass}
-                  value={calStation?.code ?? ""}
-                  onChange={(e) => setCalStationSel(e.target.value)}
+      <Card className="p-4 md:p-6">
+        <h2 className="text-xl font-bold leading-7 text-ink">Configura la calibración</h2>
+        <p className="mt-1 max-w-4xl text-base leading-6 text-ink-soft">
+          Compara modelos que corrijan la lectura de un sensor de bajo costo con la de otra estación
+          registrada. Los modelos no se aplican a los datos de la plataforma.
+        </p>
+        <form onSubmit={start} className="mt-6 space-y-8">
+          <div className="grid gap-8 lg:grid-cols-2">
+            <fieldset className="space-y-4">
+              <legend className="mb-3 text-lg font-bold leading-6 text-ink">
+                1. Qué se calibra
+              </legend>
+              <SelectField
+                label="Estación"
+                value={calStation?.code ?? ""}
+                onChange={(e) => setCalStationSel(e.target.value)}
+              >
+                {list.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </SelectField>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <SelectField
+                  label="Sensor"
+                  value={calSensor}
+                  onChange={(e) => setCalSensorSel(e.target.value)}
                 >
-                  {list.map((s) => (
-                    <option key={s.code} value={s.code}>
-                      {s.name} ({s.code})
+                  {calSensors.map((k) => (
+                    <option key={k} value={k}>
+                      {sensorName[k] ?? k}
                     </option>
                   ))}
-                </select>
-              </Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Sensor">
-                  <select
-                    className={inputClass}
-                    value={calSensor}
-                    onChange={(e) => setCalSensorSel(e.target.value)}
-                  >
-                    {calSensors.map((k) => (
-                      <option key={k} value={k}>
-                        {sensorName[k] ?? k}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="Variable">
-                  <select
-                    className={inputClass}
-                    value={calVariable}
-                    onChange={(e) => setCalVariableSel(e.target.value)}
-                  >
-                    {calVariables.map((v) => (
-                      <option key={v.key} value={v.key}>
-                        {v.name} ({v.unit})
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+                </SelectField>
+                <SelectField
+                  label="Variable"
+                  value={calVariable}
+                  onChange={(e) => setCalVariableSel(e.target.value)}
+                >
+                  {calVariables.map((v) => (
+                    <option key={v.key} value={v.key}>
+                      {v.name} ({v.unit})
+                    </option>
+                  ))}
+                </SelectField>
               </div>
             </fieldset>
 
-            <fieldset className="space-y-3">
-              <legend className="text-sm font-bold text-slate-800">2. Referencia</legend>
-              <Field
+            <fieldset className="space-y-4">
+              <legend className="mb-3 text-lg font-bold leading-6 text-ink">2. Referencia</legend>
+              <SelectField
                 label="Estación de referencia"
-                hint="Mide la misma variable; no tiene que estar en el mismo lugar"
+                value={refStation?.code ?? ""}
+                onChange={(e) => setRefStationSel(e.target.value)}
               >
-                <select
-                  className={inputClass}
-                  value={refStation?.code ?? ""}
-                  onChange={(e) => setRefStationSel(e.target.value)}
-                >
-                  {refStationOptions.map((s) => (
-                    <option key={s.code} value={s.code}>
-                      {s.name} ({s.code})
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Sensor de referencia">
-                <select
-                  className={inputClass}
+                {refStationOptions.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </SelectField>
+              <div>
+                <SelectField
+                  label="Sensor de referencia"
                   value={refSensor}
                   onChange={(e) => setRefSensorSel(e.target.value)}
                 >
@@ -275,32 +272,35 @@ export function CalibrationClient() {
                       {sensorName[k] ?? k}
                     </option>
                   ))}
-                </select>
-              </Field>
+                </SelectField>
+                <p className="mt-1 text-sm leading-5 text-ink-soft">
+                  Mide la misma variable; no tiene que estar en el mismo lugar.
+                </p>
+              </div>
             </fieldset>
           </div>
 
           <fieldset>
-            <legend className="text-sm font-bold text-slate-800">
-              3. Variables auxiliares <span className="font-normal text-slate-500">(opcional)</span>
+            <legend className="text-lg font-bold leading-6 text-ink">
+              3. Variables auxiliares <span className="font-normal text-ink-soft">(opcional)</span>
             </legend>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-sm leading-5 text-ink-soft">
               Otras mediciones de la estación a calibrar que ayudan a corregir el error, como la
               humedad.
             </p>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {auxOptions.map((o) => (
-                <label key={o.id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={auxChosen.includes(o.id)}
-                    onChange={() => toggle(auxChosen, o.id, setAux)}
-                  />
+                <ChoiceChip
+                  key={o.id}
+                  type="checkbox"
+                  checked={auxChosen.includes(o.id)}
+                  onChange={() => toggle(auxChosen, o.id, setAux)}
+                >
                   {sensorName[o.sensor] ?? o.sensor} · {o.variable.name}
-                </label>
+                </ChoiceChip>
               ))}
               {auxOptions.length === 0 && (
-                <span className="text-sm text-slate-400">
+                <span className="text-base text-ink-soft">
                   Esta estación no tiene otras variables.
                 </span>
               )}
@@ -308,99 +308,138 @@ export function CalibrationClient() {
           </fieldset>
 
           <fieldset>
-            <legend className="text-sm font-bold text-slate-800">4. Modelos</legend>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <legend className="text-lg font-bold leading-6 text-ink">4. Modelos</legend>
+            <div className="mt-3 grid gap-2 md:grid-cols-2">
               {models.map((m) => (
-                <label
+                <ChoiceChip
                   key={m.key}
-                  className="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-sm"
+                  type="checkbox"
+                  className="items-start py-3"
+                  checked={chosen.includes(m.key)}
+                  onChange={() => toggle(chosen, m.key, setChosen)}
                 >
-                  <input
-                    type="checkbox"
-                    className="mt-0.5"
-                    checked={chosen.includes(m.key)}
-                    onChange={() => toggle(chosen, m.key, setChosen)}
-                  />
                   <span>
-                    <span className="font-semibold">{m.label}</span>
-                    <span className="block text-xs text-slate-500">{m.description}</span>
+                    <span className="block font-bold">{m.label}</span>
+                    <span className="block text-sm leading-5 text-ink-soft">{m.description}</span>
                   </span>
-                </label>
+                </ChoiceChip>
               ))}
             </div>
           </fieldset>
 
-          <fieldset className="grid gap-3 sm:grid-cols-3">
-            <legend className="text-sm font-bold text-slate-800">5. Periodo de datos</legend>
-            <Field label="Desde">
-              <input
-                className={inputClass}
-                type="date"
-                value={from}
-                max={to}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-            </Field>
-            <Field label="Hasta (incluido)">
-              <input
-                className={inputClass}
-                type="date"
-                value={to}
-                min={from}
-                onChange={(e) => setTo(e.target.value)}
-              />
-            </Field>
-            <label className="flex items-end gap-2 pb-2 text-sm">
-              <input
+          <fieldset>
+            <legend className="text-lg font-bold leading-6 text-ink">5. Periodo de datos</legend>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr]">
+              <Field label="Fecha inicial">
+                <input
+                  className={inputClass}
+                  type="date"
+                  value={from}
+                  max={to}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </Field>
+              <Field label="Fecha final (incluida)">
+                <input
+                  className={inputClass}
+                  type="date"
+                  value={to}
+                  min={from}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              </Field>
+              <ChoiceChip
                 type="checkbox"
+                className="self-end"
                 checked={includeCorrected}
                 onChange={(e) => setIncludeCorrected(e.target.checked)}
-              />
-              Incluir lecturas con hora corregida
-            </label>
-          </fieldset>
-          <p className="text-xs text-slate-500">
-            Se promedian las lecturas por minuto y solo se usan los minutos con datos de todas las
-            variables. El primer 70 % del tiempo entrena y el 30 % final prueba; los resultados se
-            calculan sobre la prueba.
-          </p>
-
-          {error && (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
+              >
+                Incluir lecturas con hora corregida
+              </ChoiceChip>
+            </div>
+            <p className="mt-3 text-sm leading-5 text-ink-soft">
+              Se promedian las lecturas por minuto y solo se usan los minutos con datos de todas las
+              variables. El primer 70 % del tiempo entrena y el 30 % final prueba; los resultados se
+              calculan sobre la prueba.
             </p>
-          )}
-          <Button type="submit" disabled={!ready}>
-            {busy ? "Iniciando…" : "Calibrar"}
-          </Button>
+          </fieldset>
+
+          {error && <ErrorText>{error}</ErrorText>}
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-tint p-4 md:p-5">
+            <div>
+              <h3 className="text-lg font-bold leading-6 text-ink">Se va a calibrar</h3>
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm leading-5">
+                {[
+                  [
+                    "Sensor",
+                    `${calStation?.name ?? "—"} · ${sensorName[calSensor] ?? calSensor} · ${varName}`,
+                  ],
+                  [
+                    "Referencia",
+                    `${refStation?.name ?? "—"} · ${sensorName[refSensor] ?? (refSensor || "—")} · ${varName}`,
+                  ],
+                  [
+                    "Auxiliares",
+                    auxChosen.length
+                      ? auxChosen
+                          .map((id) => {
+                            const o = auxOptions.find((x) => x.id === id);
+                            return o
+                              ? `${sensorName[o.sensor] ?? o.sensor} · ${o.variable.name}`
+                              : id;
+                          })
+                          .join(", ")
+                      : "Ninguna",
+                  ],
+                  [
+                    "Modelos",
+                    chosen.map((k) => models.find((m) => m.key === k)?.label ?? k).join(", ") ||
+                      "Ninguno",
+                  ],
+                  ["Periodo", `${from} a ${to}`],
+                ].map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-ink-soft">{k}</dt>
+                    <dd className="text-ink">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <Button type="submit" disabled={!ready}>
+              {busy ? "Iniciando…" : "Calibrar"}
+            </Button>
+          </div>
         </form>
       </Card>
 
       {run && active && (
         <Card className="space-y-3" role="status">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold">
+            <p className="text-base font-bold">
               {run.state === "Queued" ? "En cola" : run.message}
             </p>
-            <Button type="button" variant="ghost" onClick={cancel} disabled={!run.can_cancel}>
+            <Button type="button" variant="secondary" onClick={cancel} disabled={!run.can_cancel}>
               Cancelar
             </Button>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full bg-leaf transition-all" style={{ width: `${run.progress}%` }} />
+          <div className="h-2 overflow-hidden rounded-full bg-canvas">
+            <div
+              className="h-full bg-brand-dark transition-all"
+              style={{ width: `${run.progress}%` }}
+            />
           </div>
         </Card>
       )}
       {run?.state === "Error" && (
         <p
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          className="rounded-xl border border-status-crit bg-surface px-4 py-3 text-base text-[#b91c1c]"
         >
           {run.error}
         </p>
       )}
       {run?.state === "Canceled" && (
-        <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+        <p className="rounded-xl bg-canvas px-4 py-3 text-base text-ink-soft">
           La calibración se canceló.
         </p>
       )}
@@ -408,14 +447,11 @@ export function CalibrationClient() {
       {run && result && (
         <section className="space-y-5" aria-label="Resultados de la calibración">
           {result.warnings.map((w) => (
-            <p
-              key={w}
-              className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-            >
+            <p key={w} className="rounded-xl bg-cream px-4 py-3 text-base text-ink">
               {w}
             </p>
           ))}
-          <Card className="text-sm text-slate-600">
+          <Card className="p-4 text-base leading-6 text-ink-soft md:p-6">
             <p>
               <strong>{result.aligned_minutes.toLocaleString("es-CO")}</strong> minutos comparables:{" "}
               {result.train_minutes.toLocaleString("es-CO")} para entrenar (

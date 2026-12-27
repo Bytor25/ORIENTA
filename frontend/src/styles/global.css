@@ -3,12 +3,57 @@
 }
 
 body {
-  color: #10231f;
-  background:
-    radial-gradient(circle at 85% 0%, rgba(185, 231, 104, 0.18), transparent 28rem), #f3f7f5;
+  color: #1a1a1a;
+  background: #f4f7f5;
 }
 
 ::selection {
-  background: #b9e768;
-  color: #10231f;
+  background: #c9ddd2;
+  color: #1a1a1a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Mapa: marcadores en gota y ventana de la estación */
+.orienta-pin {
+  background: none;
+  border: 0;
+}
+
+.orienta-pin:focus-visible svg {
+  filter: drop-shadow(0 0 0 #024426) drop-shadow(0 0 3px #024426);
+}
+
+.orienta-popup .leaflet-popup-content-wrapper {
+  border-radius: 10px;
+  padding: 0;
+  color: #1a1a1a;
+}
+
+.orienta-popup .leaflet-popup-content {
+  margin: 0;
+  width: auto !important;
+  font: inherit;
+  line-height: inherit;
+}
+
+.leaflet-container .orienta-popup a {
+  color: #fff;
+}
+
+.leaflet-container .orienta-popup p {
+  margin: 0;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #024426;
 }

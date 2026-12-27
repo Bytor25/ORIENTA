@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { publicApi } from "@/api/services/public";
+import { FileDown } from "lucide-react";
+import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { SelectField } from "@/components/ui/form";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { formatDateTime, formatNumber } from "@/lib/utils";
 import type { CatalogSensor, PublicStation, ReadingRow } from "@/types/public";
 
 const LIMITS = [10, 20, 50, 100];
@@ -48,123 +51,150 @@ export function ReadingsTable({
     return () => controller.abort();
   }, [limit, station, sensor, variable, fixedStation, requestKey]);
 
-  const select = "mt-1 block rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm";
+  const download = (
+    <Link
+      href={`/downloads?${new URLSearchParams(
+        Object.entries({ station: fixedStation ?? station, sensor, variable }).filter(([, v]) => v),
+      ).toString()}`}
+      className={buttonStyles("secondary", "w-full sm:w-auto")}
+    >
+      <FileDown size={20} aria-hidden="true" />
+      Generar archivo de descarga
+    </Link>
+  );
 
   return (
-    <Card className="overflow-hidden p-0">
-      <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 p-5">
-        <h2 className="mr-auto font-bold">Últimos registros</h2>
-        <Link
-          href={`/downloads?${new URLSearchParams(
-            Object.entries({ station: fixedStation ?? station, sensor, variable }).filter(
-              ([, v]) => v,
-            ),
-          ).toString()}`}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          Generar archivo de descarga
-        </Link>
-        <label className="text-xs text-slate-500">
-          Cantidad
-          <select
-            className={select}
+    <Card className="p-4 md:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h2 className="text-xl font-bold leading-7 text-ink">Registros</h2>
+        <div className="flex w-full flex-wrap items-end gap-3 lg:w-auto">
+          <SelectField
+            label="Mostrar"
+            className="w-full sm:w-auto"
             value={limit}
             onChange={(e) => setLimit(Number(e.target.value))}
           >
             {LIMITS.map((n) => (
               <option key={n} value={n}>
-                {n}
+                Últimos {n} registros
               </option>
             ))}
-          </select>
-        </label>
+          </SelectField>
+          {download}
+        </div>
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {!fixedStation && (
-          <label className="text-xs text-slate-500">
-            Estación
-            <select className={select} value={station} onChange={(e) => setStation(e.target.value)}>
-              <option value="">Todas</option>
-              {stations.map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label className="text-xs text-slate-500">
-          Sensor
-          <select
-            className={select}
-            value={sensor}
-            onChange={(e) => {
-              setSensor(e.target.value);
-              setVariable("");
-            }}
+          <SelectField
+            label="Estación"
+            value={station}
+            onChange={(e) => setStation(e.target.value)}
           >
-            <option value="">Todos</option>
-            {catalog.map((s) => (
-              <option key={s.key} value={s.key}>
+            <option value="">Todas</option>
+            {stations.map((s) => (
+              <option key={s.code} value={s.code}>
                 {s.name}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="text-xs text-slate-500">
-          Variable
-          <select className={select} value={variable} onChange={(e) => setVariable(e.target.value)}>
-            <option value="">Todas</option>
-            {variables.map(([key, name]) => (
-              <option key={key} value={key}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+          </SelectField>
+        )}
+        <SelectField
+          label="Sensor"
+          value={sensor}
+          onChange={(e) => {
+            setSensor(e.target.value);
+            setVariable("");
+          }}
+        >
+          <option value="">Todos</option>
+          {catalog.map((s) => (
+            <option key={s.key} value={s.key}>
+              {s.name}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Variable"
+          value={variable}
+          onChange={(e) => setVariable(e.target.value)}
+        >
+          <option value="">Todas</option>
+          {variables.map(([key, name]) => (
+            <option key={key} value={key}>
+              {name}
+            </option>
+          ))}
+        </SelectField>
       </div>
 
-      {error ? (
-        <ErrorState message={error} />
-      ) : !rows ? (
-        <LoadingState label="Cargando registros…" />
-      ) : rows.length === 0 ? (
-        <EmptyState message="No hay registros para estos filtros" />
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
-              <tr>
-                {[
-                  "Fecha (Colombia)",
-                  ...(fixedStation ? [] : ["Estación"]),
-                  "Sensor",
-                  "Variable",
-                  "Valor",
-                ].map((h) => (
-                  <th key={h} className="px-5 py-3 font-semibold">
-                    {h}
+      <div className="mt-5">
+        {error ? (
+          <ErrorState message={error} />
+        ) : !rows ? (
+          <LoadingState label="Cargando registros…" />
+        ) : rows.length === 0 ? (
+          <EmptyState message="No hay registros para estos filtros" />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-base leading-6 text-ink max-sm:text-sm max-sm:leading-5">
+              <thead className="bg-canvas">
+                <tr>
+                  <th scope="col" className="border-b border-line px-3 py-2.5 font-bold">
+                    Fecha y hora
                   </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map((r) => (
-                <tr
-                  key={`${r.time}|${r.station_code}|${r.sensor}|${r.variable}`}
-                  className="hover:bg-slate-50"
-                >
-                  <td className="px-5 py-3 font-medium">{formatDate(r.time)}</td>
-                  {!fixedStation && <td className="px-5 py-3">{r.station_name}</td>}
-                  <td className="px-5 py-3">{r.sensor}</td>
-                  <td className="px-5 py-3">{r.variable_name}</td>
-                  <td className="px-5 py-3">
-                    {formatNumber(r.value)} {r.unit}
-                  </td>
+                  {!fixedStation && (
+                    <th
+                      scope="col"
+                      className="border-b border-line px-3 py-2.5 font-bold max-sm:hidden"
+                    >
+                      Estación
+                    </th>
+                  )}
+                  <th
+                    scope="col"
+                    className="border-b border-line px-3 py-2.5 font-bold max-sm:hidden"
+                  >
+                    Sensor
+                  </th>
+                  <th scope="col" className="border-b border-line px-3 py-2.5 font-bold">
+                    Variable
+                  </th>
+                  <th scope="col" className="border-b border-line px-3 py-2.5 text-right font-bold">
+                    Valor
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={`${r.time}|${r.station_code}|${r.sensor}|${r.variable}`}>
+                    <td className="border-b border-line px-3 py-3 align-top">
+                      {formatDateTime(r.time)}
+                      {!fixedStation && (
+                        <span className="block text-sm text-ink-soft sm:hidden">
+                          {r.station_name}
+                        </span>
+                      )}
+                    </td>
+                    {!fixedStation && (
+                      <td className="border-b border-line px-3 py-3 max-sm:hidden">
+                        {r.station_name}
+                      </td>
+                    )}
+                    <td className="border-b border-line px-3 py-3 max-sm:hidden">{r.sensor}</td>
+                    <td className="border-b border-line px-3 py-3 align-top">
+                      {r.variable_name}
+                      <span className="block text-sm text-ink-soft sm:hidden">{r.sensor}</span>
+                    </td>
+                    <td className="border-b border-line px-3 py-3 text-right align-top font-bold">
+                      {formatNumber(r.value)} {r.unit}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </Card>
   );
 }

@@ -14,15 +14,18 @@ import {
   type Place,
 } from "@/api/admin";
 import { publicApi } from "@/api/services/public";
+import { Info } from "lucide-react";
+import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ChoiceChip } from "@/components/ui/form";
 import { ErrorState, LoadingState } from "@/components/ui/states";
-import { Button, Field, inputClass, PageHeader } from "@/features/admin/ui";
+import { Button, ErrorText, Field, inputClass, PageHeader } from "@/features/admin/ui";
 import { StationSensorsPanel } from "@/features/admin/StationSensorsPanel";
 import type { CatalogSensor } from "@/types/public";
 
 const LocationMap = dynamic(() => import("@/features/map/components/LocationMap"), {
   ssr: false,
-  loading: () => <div className="h-64 w-full animate-pulse rounded-2xl bg-slate-100" />,
+  loading: () => <div className="h-64 w-full animate-pulse rounded-xl bg-canvas" />,
 });
 
 const num = (text: string) => (text.trim() === "" ? null : Number(text.replace(",", ".")));
@@ -126,11 +129,8 @@ export function StationFormClient({ id }: { id?: number }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="ADMINISTRACIÓN"
-        title={editing ? `Editar ${original?.name}` : "Nueva estación"}
-      />
-      <Card className="max-w-2xl">
+      <PageHeader title={editing ? `Editar ${original?.name}` : "Crear estación"} />
+      <Card className="max-w-3xl p-4 md:p-6">
         <form onSubmit={submit} className="space-y-4">
           <Field label="Nombre" error={fields.name}>
             <input
@@ -161,8 +161,8 @@ export function StationFormClient({ id }: { id?: number }) {
               />
               <Button
                 type="button"
-                variant="ghost"
-                className="mt-1 shrink-0"
+                variant="secondary"
+                className="shrink-0"
                 disabled={address.trim().length < 3}
                 onClick={searchAddress}
               >
@@ -171,12 +171,12 @@ export function StationFormClient({ id }: { id?: number }) {
             </div>
           </Field>
           {places.length > 0 && (
-            <ul className="rounded-xl border border-slate-200 text-sm">
+            <ul className="rounded-xl border border-line text-base">
               {places.map((p) => (
                 <li key={`${p.latitude},${p.longitude}`}>
                   <button
                     type="button"
-                    className="w-full px-3 py-2 text-left hover:bg-slate-50"
+                    className="min-h-11 w-full px-3 py-2 text-left hover:bg-tint"
                     onClick={() => {
                       setAddress(p.address);
                       setLat(String(p.latitude));
@@ -191,16 +191,16 @@ export function StationFormClient({ id }: { id?: number }) {
             </ul>
           )}
           <div>
-            <p className="mb-1 text-sm font-medium text-slate-700">Ubicación en el mapa</p>
+            <p className="mb-1.5 text-base font-bold leading-6 text-ink">Ubicación en el mapa</p>
             <LocationMap
+              className="z-0 h-64 w-full overflow-hidden rounded-xl border border-line"
               label="Mapa para elegir la ubicación de la estación"
               latitude={num(lat)}
               longitude={num(lon)}
               onPick={pickOnMap}
             />
-            <p className="mt-1 text-xs text-slate-500">
-              Haga clic en el mapa para marcar el punto: se completan las coordenadas y la
-              dirección.
+            <p className="mt-1 text-sm leading-5 text-ink-soft">
+              Haz clic en el mapa para marcar el punto: se completan las coordenadas y la dirección.
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -224,46 +224,38 @@ export function StationFormClient({ id }: { id?: number }) {
 
           {!editing && (
             <fieldset>
-              <legend className="text-sm font-medium text-slate-700">Sensores</legend>
-              <div className="mt-2 flex flex-wrap gap-4">
+              <legend className="mb-2 text-base font-bold leading-6 text-ink">Sensores</legend>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {catalog.map((s) => (
-                  <label key={s.key} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={sensors.includes(s.key)}
-                      onChange={(e) =>
-                        setSensors(
-                          e.target.checked
-                            ? [...sensors, s.key]
-                            : sensors.filter((k) => k !== s.key),
-                        )
-                      }
-                    />
+                  <ChoiceChip
+                    key={s.key}
+                    type="checkbox"
+                    checked={sensors.includes(s.key)}
+                    onChange={(e) =>
+                      setSensors(
+                        e.target.checked ? [...sensors, s.key] : sensors.filter((k) => k !== s.key),
+                      )
+                    }
+                  >
                     {s.name}
-                  </label>
+                  </ChoiceChip>
                 ))}
               </div>
               {fields.sensors && (
-                <p role="alert" className="mt-1 text-xs text-red-600">
+                <p role="alert" className="mt-1 text-sm text-[#b91c1c]">
                   {fields.sensors}
                 </p>
               )}
             </fieldset>
           )}
 
-          {error && (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          )}
-          <div className="flex gap-2">
+          {error && <ErrorText>{error}</ErrorText>}
+          <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={busy}>
               {busy ? "Guardando…" : editing ? "Guardar cambios" : "Crear estación"}
             </Button>
-            <Link href="/admin/stations">
-              <Button type="button" variant="ghost">
-                Cancelar
-              </Button>
+            <Link href="/admin/stations" className={buttonStyles("secondary")}>
+              Cancelar
             </Link>
           </div>
         </form>
@@ -283,29 +275,29 @@ function CredentialsView({ created }: { created: CreatedStation }) {
   ];
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="ESTACIÓN CREADA"
-        title={`${created.station.name} (${created.station.code})`}
-      />
-      <Card className="max-w-2xl space-y-4">
+      <PageHeader title={`Estación creada: ${created.station.name}`} />
+      <Card className="max-w-3xl space-y-4 p-4 md:p-6">
         <p
           role="alert"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          className="flex items-start gap-3 rounded-xl bg-cream px-4 py-3 text-base leading-6 text-ink"
         >
-          Copie estas credenciales ahora: <strong>no se volverán a mostrar</strong>. Si las pierde,
-          deberá regenerarlas.
+          <Info size={22} className="mt-px shrink-0" aria-hidden="true" />
+          <span>
+            Copia estas credenciales ahora: <strong>no se volverán a mostrar</strong>. Si las
+            pierdes, deberás regenerarlas. ID de la estación: {created.station.code}.
+          </span>
         </p>
         {!c.broker_synced && (
-          <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+          <p className="rounded-xl bg-canvas px-4 py-3 text-base text-ink-soft">
             El bróker aún no tiene estas credenciales instaladas (no hay integración con el bróker
             en este entorno): la estación todavía no puede publicar con ellas.
           </p>
         )}
         {rows.map(([label, value]) => (
           <div key={label}>
-            <p className="text-xs font-medium text-slate-500">{label}</p>
+            <p className="text-base font-bold leading-6 text-ink">{label}</p>
             <div className="mt-1 flex gap-2">
-              <code className="block flex-1 overflow-x-auto rounded-lg bg-slate-100 px-3 py-2 text-sm">
+              <code className="block flex-1 overflow-x-auto rounded-xl bg-canvas px-3 py-2.5 text-base">
                 {value}
               </code>
               <Button
@@ -318,8 +310,8 @@ function CredentialsView({ created }: { created: CreatedStation }) {
             </div>
           </div>
         ))}
-        <Link href="/admin/stations">
-          <Button>Ir a estaciones</Button>
+        <Link href="/admin/stations" className={buttonStyles("primary")}>
+          Ir a estaciones
         </Link>
       </Card>
     </div>

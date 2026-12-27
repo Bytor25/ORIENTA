@@ -1,37 +1,71 @@
-import { cn } from "@/lib/utils";
-import { sensorStateLabels, stationTone } from "@/lib/status";
-import type { AlertLevel, SensorState, StationState } from "@/types/public";
+import { Check, ChartNoAxesColumn, Minus, Pause, TriangleAlert, X } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { StatusInline, StatusPill, type StatusTone } from "@/components/ui/status-pill";
+import { sensorStateLabels, stationStateLabels, stationTone } from "@/lib/status";
+import type { AlertLevel, PublicStation, SensorState, StationState } from "@/types/public";
 
-export function StationBadge({ state, level }: { state: StationState; level: AlertLevel }) {
-  const tone = stationTone(state, level);
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset",
-        tone.badge,
-      )}
-    >
-      <span className={cn("h-1.5 w-1.5 rounded-full", tone.dot)} />
-      {tone.label}
-    </span>
-  );
+const stateStyle: Record<StationState, { tone: StatusTone; icon: LucideIcon }> = {
+  NoData: { tone: "nodata", icon: Minus },
+  Active: { tone: "ok", icon: Check },
+  Warning: { tone: "warn", icon: TriangleAlert },
+  Error: { tone: "crit", icon: X },
+  Inactive: { tone: "inactive", icon: Pause },
+};
+
+/** Estado de la estación: activa, con advertencia, sin datos, inactiva… (el nivel de alerta va aparte). */
+export function StationBadge({ state }: { state: StationState; level?: AlertLevel }) {
+  const { tone, icon } = stateStyle[state];
+  return <StatusPill tone={tone} icon={icon} label={stationStateLabels[state]} />;
 }
 
-const sensorTone: Record<SensorState, string> = {
-  Ok: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  Warning: "bg-amber-50 text-amber-700 ring-amber-600/20",
-  Offline: "bg-slate-100 text-slate-600 ring-slate-500/20",
+const sensorTone: Record<SensorState, { tone: StatusTone; icon: LucideIcon }> = {
+  Ok: { tone: "ok", icon: Check },
+  Warning: { tone: "warn", icon: TriangleAlert },
+  Offline: { tone: "off", icon: Pause },
 };
 
 export function SensorBadge({ state }: { state: SensorState }) {
+  const { tone, icon } = sensorTone[state];
+  return <StatusInline tone={tone} icon={icon} label={sensorStateLabels[state]} />;
+}
+
+/** Nivel de alerta más alto entre las variables de la estación, con su color e ícono. */
+export function StationLevel({ station }: { station: PublicStation }) {
+  const { kind } = stationTone(station.state, station.alert_level);
+  if (kind === "nodata" || kind === "inactive") {
+    return <StatusInline tone="nodata" icon={Minus} label="Sin datos de las variables" large />;
+  }
+  const names = (level: "Critical" | "Warning") =>
+    station.alerts
+      .filter((a) => a.level === level)
+      .map((a) => a.variable)
+      .join(", ");
+  if (station.alert_level === "Critical") {
+    return (
+      <StatusInline
+        tone="crit"
+        icon={ChartNoAxesColumn}
+        label={`Nivel crítico por ${names("Critical")}`}
+        large
+      />
+    );
+  }
+  if (station.alert_level === "Warning") {
+    return (
+      <StatusInline
+        tone="warn"
+        icon={ChartNoAxesColumn}
+        label={`Nivel de advertencia por ${names("Warning")}`}
+        large
+      />
+    );
+  }
   return (
-    <span
-      className={cn(
-        "rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset",
-        sensorTone[state],
-      )}
-    >
-      {sensorStateLabels[state]}
-    </span>
+    <StatusInline
+      tone="ok"
+      icon={ChartNoAxesColumn}
+      label="Nivel normal en todas las variables"
+      large
+    />
   );
 }

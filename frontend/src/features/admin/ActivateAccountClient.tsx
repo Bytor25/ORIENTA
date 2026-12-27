@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { adminGet, adminSend, AdminApiError } from "@/api/admin";
-import { Card } from "@/components/ui/card";
+import { AccessCard, AccessMessage } from "@/components/layout/access-card";
 import { LoadingState } from "@/components/ui/states";
 import { Button } from "@/features/admin/ui";
 import { NewPasswordFields, passwordIsValid } from "@/features/admin/PasswordFields";
@@ -56,51 +56,51 @@ export function ActivateAccountClient({ token }: { token: string }) {
   if (!account) return <LoadingState label="Verificando el enlace…" />;
 
   return (
-    <div className="mx-auto max-w-sm pt-8">
-      <Card>
-        <p className="text-xs font-semibold uppercase tracking-widest text-leaf">ORIENTA</p>
-        <h1 className="mt-1 text-2xl font-bold">Activar cuenta</h1>
-        {done ? (
-          <p
-            role="status"
-            className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+    <AccessCard
+      title="Activa tu cuenta"
+      intro={
+        done || !account.valid
+          ? undefined
+          : "Crea tu contraseña para empezar a administrar ORIENTA."
+      }
+    >
+      {done ? (
+        <AccessMessage tone="ok">
+          Cuenta activada exitosamente. Te llevamos al inicio de sesión…
+        </AccessMessage>
+      ) : !account.valid ? (
+        <div className="space-y-3">
+          <AccessMessage tone="error">
+            El enlace de activación no es válido: venció, ya se usó o se envió uno más reciente.
+            Pide a un administrador que lo reenvíe.
+          </AccessMessage>
+          <Link
+            href="/login"
+            className="inline-flex min-h-11 items-center font-bold text-brand-dark underline"
           >
-            Cuenta activada exitosamente. Lo llevamos al inicio de sesión…
-          </p>
-        ) : !account.valid ? (
-          <div className="mt-4 space-y-3">
-            <p role="alert" className="text-sm text-red-600">
-              El enlace de activación no es válido: venció, ya se usó o se envió uno más reciente.
-              Pida a un administrador que lo reenvíe.
-            </p>
-            <Link href="/login" className="text-sm text-leaf hover:underline">
-              Ir al inicio de sesión
-            </Link>
+            Ir al inicio de sesión
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <div>
+            <p className="text-base font-bold leading-6 text-ink">Correo electrónico</p>
+            <p className="break-all text-sm leading-5 text-ink">{account.email}</p>
+            {account.name && <p className="text-sm leading-5 text-ink-soft">{account.name}</p>}
           </div>
-        ) : (
-          <form onSubmit={submit} className="mt-4 space-y-4">
-            <p className="text-sm text-slate-600">
-              Bienvenido(a), <strong>{account.name}</strong>. Defina la contraseña de la cuenta{" "}
-              <span className="break-all">{account.email}</span>.
-            </p>
-            <NewPasswordFields
-              password={password}
-              confirm={confirm}
-              onPassword={setPassword}
-              onConfirm={setConfirm}
-              error={fields.new_password}
-            />
-            {error && (
-              <p role="alert" className="text-sm text-red-600">
-                {error}
-              </p>
-            )}
-            <Button type="submit" disabled={!passwordIsValid(password, confirm)} className="w-full">
-              Activar cuenta
-            </Button>
-          </form>
-        )}
-      </Card>
-    </div>
+          <NewPasswordFields
+            password={password}
+            confirm={confirm}
+            onPassword={setPassword}
+            onConfirm={setConfirm}
+            error={fields.new_password}
+          />
+          {error && <AccessMessage tone="error">{error}</AccessMessage>}
+          <Button type="submit" disabled={!passwordIsValid(password, confirm)} className="w-full">
+            Activar cuenta
+          </Button>
+        </form>
+      )}
+    </AccessCard>
   );
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { adminGet, adminSend, AdminApiError } from "@/api/admin";
-import { Card } from "@/components/ui/card";
+import { AccessCard, AccessMessage } from "@/components/layout/access-card";
 import { LoadingState } from "@/components/ui/states";
 import { Button, Field, inputClass } from "@/features/admin/ui";
 import { NewPasswordFields, passwordIsValid } from "@/features/admin/PasswordFields";
@@ -31,48 +31,39 @@ export function ForgotPasswordClient() {
   }
 
   return (
-    <div className="mx-auto max-w-sm pt-8">
-      <Card>
-        <h1 className="text-2xl font-bold">Recuperar contraseña</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Escriba su correo y le enviaremos un enlace para definir una nueva.
+    <AccessCard
+      title="Recuperar contraseña"
+      intro="Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva."
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Correo electrónico">
+          <input
+            className={inputClass}
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
+        {message && <AccessMessage tone="ok">{message}</AccessMessage>}
+        {error && <AccessMessage tone="error">{error}</AccessMessage>}
+        <Button type="submit" disabled={busy || !email} className="w-full">
+          {message ? "Reenviar enlace" : "Enviar enlace"}
+        </Button>
+        <p className="text-sm leading-5 text-ink-soft">
+          Si pides varios enlaces seguidos, solo el último sirve.
         </p>
-        <form onSubmit={submit} className="mt-6 space-y-4">
-          <Field label="Correo electrónico">
-            <input
-              className={inputClass}
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </Field>
-          {message && (
-            <p
-              role="status"
-              className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
-            >
-              {message}
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          )}
-          <Button type="submit" disabled={busy || !email} className="w-full">
-            {message ? "Reenviar enlace" : "Enviar enlace"}
-          </Button>
-          <p className="text-xs text-slate-400">
-            Si pide varios enlaces seguidos, solo el último sirve.
-          </p>
-        </form>
-        <Link href="/login" className="mt-4 block text-sm text-leaf hover:underline">
-          Volver al inicio de sesión
-        </Link>
-      </Card>
-    </div>
+        <p className="text-center">
+          <Link
+            href="/login"
+            className="inline-flex min-h-11 items-center font-bold text-brand-dark underline"
+          >
+            Volver a iniciar sesión
+          </Link>
+        </p>
+      </form>
+    </AccessCard>
   );
 }
 
@@ -115,45 +106,41 @@ export function ResetPasswordClient({ token }: { token: string }) {
   if (valid === undefined) return <LoadingState label="Verificando el enlace…" />;
 
   return (
-    <div className="mx-auto max-w-sm pt-8">
-      <Card>
-        <h1 className="text-2xl font-bold">Nueva contraseña</h1>
-        {done ? (
-          <p
-            role="status"
-            className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+    <AccessCard
+      title="Crea una contraseña nueva"
+      intro={done || !valid ? undefined : "Úsala la próxima vez que inicies sesión."}
+    >
+      {done ? (
+        <AccessMessage tone="ok">
+          Listo, tu contraseña cambió. Te llevamos al inicio de sesión…
+        </AccessMessage>
+      ) : !valid ? (
+        <div className="space-y-3">
+          <AccessMessage tone="error">
+            El enlace no es válido: venció, ya se usó o se pidió uno más reciente.
+          </AccessMessage>
+          <Link
+            href="/recover"
+            className="inline-flex min-h-11 items-center font-bold text-brand-dark underline"
           >
-            Listo, su contraseña cambió. Lo llevamos al inicio de sesión…
-          </p>
-        ) : !valid ? (
-          <div className="mt-4 space-y-3">
-            <p role="alert" className="text-sm text-red-600">
-              El enlace no es válido: venció, ya se usó o se pidió uno más reciente.
-            </p>
-            <Link href="/recover" className="text-sm text-leaf hover:underline">
-              Pedir un enlace nuevo
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="mt-4 space-y-4">
-            <NewPasswordFields
-              password={password}
-              confirm={confirm}
-              onPassword={setPassword}
-              onConfirm={setConfirm}
-              error={fields.new_password}
-            />
-            {error && (
-              <p role="alert" className="text-sm text-red-600">
-                {error}
-              </p>
-            )}
-            <Button type="submit" disabled={!passwordIsValid(password, confirm)} className="w-full">
-              Guardar contraseña
-            </Button>
-          </form>
-        )}
-      </Card>
-    </div>
+            Pedir un enlace nuevo
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <NewPasswordFields
+            password={password}
+            confirm={confirm}
+            onPassword={setPassword}
+            onConfirm={setConfirm}
+            error={fields.new_password}
+          />
+          {error && <AccessMessage tone="error">{error}</AccessMessage>}
+          <Button type="submit" disabled={!passwordIsValid(password, confirm)} className="w-full">
+            Guardar contraseña
+          </Button>
+        </form>
+      )}
+    </AccessCard>
   );
 }

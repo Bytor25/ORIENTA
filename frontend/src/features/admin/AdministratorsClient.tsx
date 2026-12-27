@@ -2,12 +2,23 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Mail, Pencil, Trash2, UserPlus } from "lucide-react";
+import { Check, CircleCheck, Info, Mail, Pencil, Plus, Trash2 } from "lucide-react";
 import { adminGet, adminSend, AdminApiError } from "@/api/admin";
+import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { StatusPill } from "@/components/ui/status-pill";
 import { ErrorState, LoadingState } from "@/components/ui/states";
-import { Button, Field, inputClass, Modal, PageHeader } from "@/features/admin/ui";
-import { formatDate } from "@/lib/utils";
+import {
+  Button,
+  Field,
+  inputClass,
+  Modal,
+  PageHeader,
+  tableClass,
+  tdClass,
+  thClass,
+} from "@/features/admin/ui";
+import { formatDateTime } from "@/lib/utils";
 
 interface AdminItem {
   id: string;
@@ -57,94 +68,128 @@ export function AdministratorsClient() {
   if (error) return <ErrorState message={error} />;
   if (!admins) return <LoadingState />;
 
+  const actions = (a: AdminItem) =>
+    a.is_me ? (
+      <Link href="/admin/profile" className={buttonStyles("secondary")}>
+        Mi perfil
+      </Link>
+    ) : (
+      <>
+        {a.state === "New" && (
+          <Button
+            variant="secondary"
+            aria-label={`Reenviar enlace de activación a ${a.name}`}
+            onClick={() => resend(a)}
+          >
+            <Mail size={20} aria-hidden="true" />
+            Reenviar enlace
+          </Button>
+        )}
+        <Button
+          variant="secondary"
+          aria-label={`Editar ${a.name}`}
+          onClick={() => setDialog({ kind: "edit", admin: a })}
+        >
+          <Pencil size={20} aria-hidden="true" />
+          Editar
+        </Button>
+        <Button
+          variant="dangerOutline"
+          aria-label={`Eliminar ${a.name}`}
+          onClick={() => setDialog({ kind: "delete", admin: a })}
+        >
+          <Trash2 size={20} aria-hidden="true" />
+          Eliminar
+        </Button>
+      </>
+    );
+  const status = (a: AdminItem) =>
+    a.state === "New" ? (
+      <StatusPill tone="pending" icon={Mail} label="Pendiente de activación" />
+    ) : (
+      <StatusPill tone="ok" icon={Check} label="Activa" />
+    );
+  const you = (a: AdminItem) =>
+    a.is_me && (
+      <span className="ml-2 rounded-xl bg-tint px-2 py-0.5 text-xs font-bold leading-4 text-brand-dark">
+        Tú
+      </span>
+    );
+
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="ADMINISTRACIÓN" title="Administradores">
-        <Link href="/admin/administrators/new">
-          <Button>
-            <UserPlus size={15} className="mr-1 inline" />
-            Registrar administrador
-          </Button>
+      <PageHeader title="Administradores">
+        <Link href="/admin/administrators/new" className={buttonStyles("primary")}>
+          <Plus size={20} aria-hidden="true" />
+          Registrar administrador
         </Link>
       </PageHeader>
-      {notice && (
-        <p
-          role="status"
-          className={
-            notice.ok
-              ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
-              : "rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
-          }
-        >
-          {notice.text}
-        </p>
-      )}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {admins.map((a) => (
-          <Card key={a.id}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="truncate text-lg font-bold">{a.name}</h2>
-                <p className="mt-1 truncate text-sm text-slate-500">{a.email}</p>
-              </div>
-              {a.is_me && (
-                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                  Usted
-                </span>
-              )}
-            </div>
-            <span
-              className={
-                a.state === "New"
-                  ? "mt-3 inline-block rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"
-                  : "mt-3 inline-block rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600"
-              }
-            >
-              {a.state === "New" ? "Pendiente de activación" : "Activa"}
-            </span>
-            <p className="mt-3 text-xs text-slate-400">
-              Registrado: {formatDate(a.created_at, true)}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-              {a.is_me ? (
-                <Link href="/admin/profile">
-                  <Button variant="ghost">Mi perfil</Button>
-                </Link>
-              ) : (
-                <>
-                  {a.state === "New" && (
-                    <Button
-                      variant="ghost"
-                      aria-label={`Reenviar enlace de activación a ${a.name}`}
-                      onClick={() => resend(a)}
-                    >
-                      <Mail size={14} className="mr-1 inline" />
-                      Reenviar enlace
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    aria-label={`Editar ${a.name}`}
-                    onClick={() => setDialog({ kind: "edit", admin: a })}
-                  >
-                    <Pencil size={14} className="mr-1 inline" />
-                    Editar
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className="text-red-600"
-                    aria-label={`Eliminar ${a.name}`}
-                    onClick={() => setDialog({ kind: "delete", admin: a })}
-                  >
-                    <Trash2 size={14} className="mr-1 inline" />
-                    Eliminar
-                  </Button>
-                </>
-              )}
-            </div>
-          </Card>
+      {notice &&
+        (notice.ok ? (
+          <p
+            role="status"
+            className="flex items-start gap-3 rounded-xl bg-tint px-4 py-3 text-base text-ink"
+          >
+            <CircleCheck size={22} className="mt-px shrink-0" aria-hidden="true" />
+            {notice.text}
+          </p>
+        ) : (
+          <p
+            role="status"
+            className="flex items-start gap-3 rounded-xl bg-cream px-4 py-3 text-base text-ink"
+          >
+            <Info size={22} className="mt-px shrink-0" aria-hidden="true" />
+            {notice.text}
+          </p>
         ))}
-      </div>
+      <Card className="p-4 md:p-6">
+        <p className="text-right text-sm leading-5 text-ink-soft">
+          {admins.length} {admins.length === 1 ? "administrador" : "administradores"}
+        </p>
+        <table className={`${tableClass} mt-3 max-md:hidden`}>
+          <thead>
+            <tr>
+              {["Nombre", "Correo electrónico", "Estado de la cuenta", "Registro", "Acciones"].map(
+                (h) => (
+                  <th key={h} scope="col" className={thClass}>
+                    {h}
+                  </th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {admins.map((a) => (
+              <tr key={a.id}>
+                <td className={`${tdClass} font-bold`}>
+                  {a.name}
+                  {you(a)}
+                </td>
+                <td className={`${tdClass} break-all`}>{a.email}</td>
+                <td className={tdClass}>{status(a)}</td>
+                <td className={tdClass}>{formatDateTime(a.created_at)}</td>
+                <td className={tdClass}>
+                  <div className="flex flex-wrap gap-2">{actions(a)}</div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <ul className="mt-3 divide-y divide-line border-t border-line md:hidden">
+          {admins.map((a) => (
+            <li key={a.id} className="space-y-2 py-4">
+              <p className="text-lg font-bold leading-6 text-ink">
+                {a.name}
+                {you(a)}
+              </p>
+              <p className="break-all text-base text-ink">{a.email}</p>
+              {status(a)}
+              <p className="text-sm text-ink-soft">Registro: {formatDateTime(a.created_at)}</p>
+              <div className="flex flex-wrap gap-2 pt-1">{actions(a)}</div>
+            </li>
+          ))}
+        </ul>
+      </Card>
       {dialog?.kind === "edit" && (
         <EditDialog
           admin={dialog.admin}
@@ -236,18 +281,18 @@ function EditDialog({
             onChange={(e) => setEmail(e.target.value)}
           />
         </Field>
-        <p className="text-xs text-slate-500">
+        <p className="text-sm text-ink-soft">
           {admin.state === "New"
             ? "Si cambia el correo, el enlace anterior deja de servir y se envía uno al correo nuevo."
             : "Si cambia el correo, la sesión abierta de esa persona se cierra y debe ingresar con el correo nuevo."}
         </p>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
+        <p role="alert" className="mt-3 text-sm text-[#b91c1c]">
           {error}
         </p>
       )}
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
         <Button variant="ghost" onClick={onClose}>
           Cancelar
         </Button>
@@ -283,7 +328,7 @@ function DeleteDialog({
 
   return (
     <Modal title={`Eliminar a ${admin.name}`} onClose={onClose}>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-ink-soft">
         La cuenta de {admin.email} se elimina y no se puede reactivar: se cierra su sesión y sus
         datos personales se reemplazan. Esta acción es irreversible.
       </p>
@@ -299,11 +344,11 @@ function DeleteDialog({
         </Field>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
+        <p role="alert" className="mt-3 text-sm text-[#b91c1c]">
           {error}
         </p>
       )}
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
         <Button variant="ghost" onClick={onClose}>
           Cancelar
         </Button>

@@ -11,10 +11,12 @@ import {
   type DownloadState,
 } from "@/api/admin";
 import { publicApi } from "@/api/services/public";
+import { Ban, Check, FileDown, LoaderCircle, X, type LucideIcon } from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { IndicativeNotice } from "@/components/ui/IndicativeNotice";
-import { Button, Field, inputClass, PageHeader } from "@/features/admin/ui";
-import { cn } from "@/lib/utils";
+import { ChoiceChip, FieldLabel, inputClass } from "@/components/ui/form";
+import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
 import type { CatalogSensor, PublicStation } from "@/types/public";
 
 export interface Preload {
@@ -23,12 +25,12 @@ export interface Preload {
   variables: string[];
 }
 
-const STATE: Record<DownloadState, { label: string; cls: string }> = {
-  Validating: { label: "Validando", cls: "bg-violet-50 text-violet-700 ring-violet-600/20" },
-  Generating: { label: "Generando", cls: "bg-blue-50 text-blue-700 ring-blue-600/20" },
-  Generated: { label: "Generado", cls: "bg-emerald-50 text-emerald-700 ring-emerald-600/20" },
-  Error: { label: "Error", cls: "bg-red-50 text-red-700 ring-red-600/20" },
-  Canceled: { label: "Cancelado", cls: "bg-slate-100 text-slate-700 ring-slate-500/20" },
+const STATE: Record<DownloadState, { label: string; tone: StatusTone; icon: LucideIcon }> = {
+  Validating: { label: "Validando", tone: "pending", icon: LoaderCircle },
+  Generating: { label: "Generando", tone: "info", icon: LoaderCircle },
+  Generated: { label: "Generado", tone: "ok", icon: Check },
+  Error: { label: "Error", tone: "crit", icon: X },
+  Canceled: { label: "Cancelado", tone: "off", icon: Ban },
 };
 
 // Fecha de hoy y de hace una semana en hora de Colombia (UTC-5), formato AAAA-MM-DD.
@@ -68,6 +70,8 @@ export function DownloadsClient({ preload }: { preload: Preload }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [job, setJob] = useState<DownloadJob>();
+  // Lo pedido al enviar el formulario: el trabajo del servidor no devuelve los filtros.
+  const [requested, setRequested] = useState<[string, string][]>();
   const [downloadError, setDownloadError] = useState("");
   const captchaBox = useRef<HTMLDivElement>(null);
   const widget = useRef<string | undefined>(undefined);
@@ -132,6 +136,38 @@ export function DownloadsClient({ preload }: { preload: Preload }) {
   const toggle = (list: string[], set: (v: string[]) => void, key: string, on: boolean) =>
     set(on ? [...list, key] : list.filter((k) => k !== key));
 
+  const shortDate = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "—");
+  const names = (picked: string[], all: string, label: (key: string) => string | undefined) =>
+    picked.length ? picked.map((key) => label(key) ?? key).join(", ") : all;
+  const summary: [string, string][] = [
+    [
+      "Estaciones",
+      names(
+        pickedStations,
+        "Todas las estaciones",
+        (k) => stations.find((s) => s.code === k)?.name,
+      ),
+    ],
+    [
+      "Sensores",
+      names(pickedSensors, "Todos los sensores", (k) => catalog.find((s) => s.key === k)?.name),
+    ],
+    [
+      "Variables",
+      names(
+        pickedVariables,
+        "Todas las variables",
+        (k) => variables.find(([key]) => key === k)?.[1],
+      ),
+    ],
+    ["Periodo", `${shortDate(from)} a ${shortDate(to)}`],
+    ["Formato", format.toUpperCase()],
+    [
+      "Columnas",
+      "Fecha y hora (UTC y Colombia), estación (ID y nombre), sensor, variable, unidad, valor y si fue corregida",
+    ],
+  ];
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -149,6 +185,7 @@ export function DownloadsClient({ preload }: { preload: Preload }) {
         captcha_token: token || null,
       });
       setJob(created);
+      setRequested(summary);
       if (widget.current !== undefined) {
         window.turnstile?.reset(widget.current);
         setToken("");
@@ -194,246 +231,283 @@ export function DownloadsClient({ preload }: { preload: Preload }) {
   }
 
   const needsCaptcha = Boolean(config?.captcha_provider);
+  const everything = !pickedStations.length && !pickedSensors.length && !pickedVariables.length;
+  const errorText = "text-sm leading-5 text-[#b91c1c]";
+
+  const group = (
+    legend: string,
+    hint: string,
+    items: { key: string; label: string }[],
+    picked: string[],
+    set: (v: string[]) => void,
+    field: string,
+  ) => (
+    <fieldset>
+      <legend className="mb-2 text-base font-bold leading-6 text-ink">
+        {legend} <span className="ml-1 text-sm font-normal text-ink-soft">{hint}</span>
+      </legend>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {items.map((item) => (
+          <ChoiceChip
+            key={item.key}
+            type="checkbox"
+            checked={picked.includes(item.key)}
+            onChange={(e) => toggle(picked, set, item.key, e.target.checked)}
+          >
+            {item.label}
+          </ChoiceChip>
+        ))}
+      </div>
+      {fields[field] && (
+        <p role="alert" className={`mt-1 ${errorText}`}>
+          {fields[field]}
+        </p>
+      )}
+    </fieldset>
+  );
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="DATOS ABIERTOS" title="Generar archivos de descarga" />
-      <p className="max-w-3xl text-sm text-slate-500">
-        Elija las estaciones, los datos y las fechas, y descargue los registros en CSV o JSON. El
-        archivo se conserva
-        {config ? ` ${config.retention_hours} horas` : " unas horas"} y solo se guarda el último que
-        genere.
-      </p>
+      <PageHeader title="Generar archivos de descarga" />
 
-      <Card className="max-w-3xl">
-        <form onSubmit={submit} className="space-y-5">
+      <Card className="p-4 md:p-6">
+        <form onSubmit={submit} className="space-y-7">
+          <div>
+            <h2 className="text-xl font-bold leading-7 text-ink">Elige qué descargar</h2>
+            <p className="mt-1 text-base leading-6 text-ink-soft">
+              Si no marcas nada en un grupo, se incluye todo.
+              {` El archivo se conserva${config ? ` ${config.retention_hours} horas` : " unas horas"} y solo se guarda el último que generes.`}
+            </p>
+          </div>
+
           <fieldset>
-            <legend className="text-sm font-medium text-slate-700">Tipo de archivo</legend>
-            <div className="mt-2 flex gap-5 text-sm">
+            <legend className="mb-2 text-base font-bold leading-6 text-ink">Tipo de archivo</legend>
+            <div className="flex flex-wrap gap-2">
               {(["csv", "json"] as const).map((f) => (
-                <label key={f} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="format"
-                    checked={format === f}
-                    onChange={() => setFormat(f)}
-                  />
+                <ChoiceChip
+                  key={f}
+                  type="radio"
+                  name="format"
+                  checked={format === f}
+                  onChange={() => setFormat(f)}
+                  className="min-w-28"
+                >
                   {f.toUpperCase()}
-                </label>
+                </ChoiceChip>
               ))}
             </div>
             {fields.format && (
-              <p role="alert" className="mt-1 text-xs text-red-600">
+              <p role="alert" className={`mt-1 ${errorText}`}>
                 {fields.format}
               </p>
             )}
           </fieldset>
 
-          <fieldset>
-            <legend className="text-sm font-medium text-slate-700">
-              Estaciones <span className="font-normal text-slate-400">(sin selección: todas)</span>
-            </legend>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-              {stations.map((s) => (
-                <label key={s.code} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={pickedStations.includes(s.code)}
-                    onChange={(e) =>
-                      toggle(pickedStations, setPickedStations, s.code, e.target.checked)
-                    }
-                  />
-                  {s.name}
-                </label>
-              ))}
+          {group(
+            "Estaciones",
+            "Se incluyen todas.",
+            stations.map((s) => ({ key: s.code, label: s.name })),
+            pickedStations,
+            setPickedStations,
+            "stations",
+          )}
+          {group(
+            "Sensores",
+            "Se incluyen todos.",
+            catalog.map((s) => ({ key: s.key, label: s.name })),
+            pickedSensors,
+            setPickedSensors,
+            "sensors",
+          )}
+          {group(
+            "Variables",
+            "Se incluyen todas.",
+            variables.map(([key, label]) => ({ key, label })),
+            pickedVariables,
+            setPickedVariables,
+            "variables",
+          )}
+
+          <div>
+            <div className="grid gap-4 sm:grid-cols-[repeat(2,minmax(0,272px))]">
+              <label className="block">
+                <FieldLabel>Fecha inicial</FieldLabel>
+                <input
+                  className={inputClass}
+                  type="date"
+                  value={from}
+                  max={to || undefined}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+                {fields.date_from && (
+                  <span role="alert" className={`mt-1 block ${errorText}`}>
+                    {fields.date_from}
+                  </span>
+                )}
+              </label>
+              <label className="block">
+                <FieldLabel>Fecha final</FieldLabel>
+                <input
+                  className={inputClass}
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+                {fields.date_to && (
+                  <span role="alert" className={`mt-1 block ${errorText}`}>
+                    {fields.date_to}
+                  </span>
+                )}
+              </label>
             </div>
-            {fields.stations && (
-              <p role="alert" className="mt-1 text-xs text-red-600">
-                {fields.stations}
+            {config && (
+              <p className="mt-2 text-sm leading-5 text-ink-soft">
+                Máximo {config.max_range_days} días. Fechas en hora de Colombia.
               </p>
             )}
-          </fieldset>
-
-          <fieldset>
-            <legend className="text-sm font-medium text-slate-700">
-              Sensores <span className="font-normal text-slate-400">(sin selección: todos)</span>
-            </legend>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-              {catalog.map((s) => (
-                <label key={s.key} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={pickedSensors.includes(s.key)}
-                    onChange={(e) =>
-                      toggle(pickedSensors, setPickedSensors, s.key, e.target.checked)
-                    }
-                  />
-                  {s.name}
-                </label>
-              ))}
-            </div>
-            {fields.sensors && (
-              <p role="alert" className="mt-1 text-xs text-red-600">
-                {fields.sensors}
-              </p>
-            )}
-          </fieldset>
-
-          <fieldset>
-            <legend className="text-sm font-medium text-slate-700">
-              Variables <span className="font-normal text-slate-400">(sin selección: todas)</span>
-            </legend>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-              {variables.map(([key, label]) => (
-                <label key={key} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={pickedVariables.includes(key)}
-                    onChange={(e) =>
-                      toggle(pickedVariables, setPickedVariables, key, e.target.checked)
-                    }
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-            {fields.variables && (
-              <p role="alert" className="mt-1 text-xs text-red-600">
-                {fields.variables}
-              </p>
-            )}
-          </fieldset>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Fecha inicial" error={fields.date_from}>
-              <input
-                className={inputClass}
-                type="date"
-                value={from}
-                max={to || undefined}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-            </Field>
-            <Field
-              label="Fecha final"
-              error={fields.date_to}
-              hint={
-                config
-                  ? `Máximo ${config.max_range_days} días. Fechas en hora de Colombia.`
-                  : undefined
-              }
-            >
-              <input
-                className={inputClass}
-                type="date"
-                value={to}
-                min={from || undefined}
-                onChange={(e) => setTo(e.target.value)}
-              />
-            </Field>
           </div>
 
           {needsCaptcha && (
             <div>
               <div ref={captchaBox} />
               {fields.captcha_token && (
-                <p role="alert" className="mt-1 text-xs text-red-600">
+                <p role="alert" className={`mt-1 ${errorText}`}>
                   {fields.captcha_token}
                 </p>
               )}
             </div>
           )}
 
-          {fields.filters && (
-            <p role="alert" className="text-sm text-red-600">
-              {fields.filters}
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          )}
-          <Button type="submit" disabled={busy || active || (needsCaptcha && !token)}>
-            {busy ? "Enviando…" : "Generar archivo"}
-          </Button>
+          <section
+            aria-labelledby="resumen-descarga"
+            className="flex flex-col gap-4 rounded-xl bg-tint p-4 md:flex-row md:items-end md:justify-between"
+          >
+            <div className="min-w-0">
+              <h3 id="resumen-descarga" className="text-base font-bold leading-6 text-ink">
+                {everything
+                  ? "Se van a descargar todos los datos del periodo"
+                  : "Se van a descargar los datos elegidos del periodo"}
+              </h3>
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm leading-5">
+                {summary.map(([term, value]) => (
+                  <div key={term} className="contents">
+                    <dt className="text-ink-soft">{term}</dt>
+                    <dd className="text-ink">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {fields.filters && (
+                <p role="alert" className={`mt-2 ${errorText}`}>
+                  {fields.filters}
+                </p>
+              )}
+              {error && (
+                <p role="alert" className={`mt-2 ${errorText}`}>
+                  {error}
+                </p>
+              )}
+              {active && (
+                <p className="mt-3 text-sm leading-5 text-ink">
+                  Espera a que termine el archivo en curso o cancélalo para generar otro.
+                </p>
+              )}
+            </div>
+            <Button
+              type="submit"
+              disabled={busy || active || (needsCaptcha && !token)}
+              className="w-full md:w-auto"
+            >
+              <FileDown size={20} aria-hidden="true" />
+              {busy ? "Enviando…" : "Generar archivo"}
+            </Button>
+          </section>
         </form>
       </Card>
 
       {job && (
-        <Card className="max-w-3xl" aria-live="polite">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-bold">Generación</h2>
-            <span
-              className={cn(
-                "rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset",
-                STATE[job.state].cls,
-              )}
-            >
-              {STATE[job.state].label}
-            </span>
-            {job.can_cancel && (
-              <Button
-                type="button"
-                variant="ghost"
-                className="ml-auto px-3 py-1 text-xs"
-                onClick={cancel}
-              >
-                Cancelar
-              </Button>
-            )}
-          </div>
-
-          {(job.state === "Validating" || job.state === "Generating") && (
-            <div className="mt-4">
-              <div
-                className="h-2 overflow-hidden rounded-full bg-slate-100"
-                role="progressbar"
-                aria-valuenow={job.progress}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <div
-                  className="h-full bg-blue-500 transition-all"
-                  style={{ width: `${job.progress}%` }}
-                />
-              </div>
-              <p className="mt-1 text-xs text-slate-500">{job.progress}%</p>
-            </div>
-          )}
-
-          {job.state === "Generated" && !job.expired && job.size_bytes !== null && (
-            <div className="mt-4 flex flex-wrap items-center gap-4">
-              <p className="text-sm text-slate-600">
-                {job.filename} · {formatSize(job.size_bytes)}
+        <Card className="p-4 md:p-6" aria-live="polite">
+          <h2 className="text-xl font-bold leading-7 text-ink">Tu archivo</h2>
+          <p className="mt-1 text-base leading-6 text-ink-soft">
+            {active
+              ? "Lo estamos preparando."
+              : job.state === "Generated" && !job.expired
+                ? "Tu archivo está listo para descargar."
+                : "Este es el resultado de tu última solicitud."}
+          </p>
+          <div className="mt-4 flex flex-col gap-4 border-t border-line pt-4 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0 space-y-1 text-sm leading-5 text-ink-soft">
+              <p className="text-base font-bold leading-6 text-ink">
+                {requested?.[0][1] ?? "Archivo de datos"}
               </p>
-              <Button type="button" onClick={download}>
-                Descargar
-              </Button>
+              {requested && (
+                <>
+                  <p>
+                    {requested[1][1]} · {requested[2][1]}
+                  </p>
+                  <p>
+                    {requested[4][1]} · {requested[3][1]}
+                  </p>
+                </>
+              )}
+              {active && (
+                <div
+                  className="mt-2 h-2 w-full max-w-[420px] overflow-hidden rounded-full bg-tint"
+                  role="progressbar"
+                  aria-label="Avance de la generación"
+                  aria-valuenow={job.progress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div
+                    className="h-full bg-status-info transition-all"
+                    style={{ width: `${job.progress}%` }}
+                  />
+                </div>
+              )}
+              {job.state === "Generated" && !job.expired && job.size_bytes !== null && (
+                <p>
+                  {job.filename} · {formatSize(job.size_bytes)}
+                </p>
+              )}
+              {job.state === "Generated" && job.expired && (
+                <p>El archivo venció y se eliminó. Genera uno nuevo.</p>
+              )}
+              {job.state === "Error" && (
+                <p role="alert" className={errorText}>
+                  {job.error}
+                </p>
+              )}
+              {job.state === "Canceled" && <p>Se canceló. Puedes generar otro archivo.</p>}
+              {downloadError && (
+                <p role="alert" className={errorText}>
+                  {downloadError}
+                </p>
+              )}
             </div>
-          )}
-          {job.state === "Generated" && job.expired && (
-            <p className="mt-4 text-sm text-slate-600">
-              El archivo venció y se eliminó. Genere uno nuevo.
-            </p>
-          )}
-          {job.state === "Error" && (
-            <p role="alert" className="mt-4 text-sm text-red-600">
-              {job.error}
-            </p>
-          )}
-          {job.state === "Canceled" && (
-            <p className="mt-4 text-sm text-slate-600">Se canceló. Puede generar otro archivo.</p>
-          )}
-          {downloadError && (
-            <p role="alert" className="mt-3 text-sm text-red-600">
-              {downloadError}
-            </p>
-          )}
+            <div className="flex flex-wrap items-center gap-3">
+              <StatusPill
+                tone={STATE[job.state].tone}
+                icon={STATE[job.state].icon}
+                label={
+                  active ? `${STATE[job.state].label} ${job.progress} %` : STATE[job.state].label
+                }
+              />
+              {job.can_cancel && (
+                <Button type="button" variant="secondary" onClick={cancel}>
+                  Cancelar
+                </Button>
+              )}
+              {job.state === "Generated" && !job.expired && job.size_bytes !== null && (
+                <Button type="button" onClick={download}>
+                  <FileDown size={20} aria-hidden="true" />
+                  Descargar
+                </Button>
+              )}
+            </div>
+          </div>
         </Card>
       )}
-
-      <IndicativeNotice />
     </div>
   );
 }

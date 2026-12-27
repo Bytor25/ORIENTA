@@ -1,29 +1,69 @@
-import { AlertCircle, Inbox } from "lucide-react";
+import { CloudOff, Inbox, LoaderCircle, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
-export function LoadingState({ label = "Cargando datos…" }: { label?: string }) {
+function StateCard({
+  icon,
+  title,
+  text,
+  children,
+  role,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  text?: string;
+  children?: React.ReactNode;
+  role?: "status" | "alert";
+}) {
   return (
-    <div className="flex min-h-64 items-center justify-center text-sm text-slate-500">
-      <span className="mr-3 h-5 w-5 animate-spin rounded-full border-2 border-leaf border-t-transparent" />
-      {label}
+    <div
+      role={role}
+      className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-xl border border-line bg-surface p-5 text-center"
+    >
+      <span className="text-brand" aria-hidden="true">
+        {icon}
+      </span>
+      <p className="pt-1 text-lg font-bold leading-6 text-ink">{title}</p>
+      {text && <p className="max-w-sm text-sm leading-5 text-ink-soft">{text}</p>}
+      {children}
     </div>
   );
 }
 
-export function ErrorState({ message }: { message: string }) {
+export function LoadingState({ label = "Cargando datos" }: { label?: string }) {
   return (
-    <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-red-100 bg-red-50 p-8 text-center">
-      <AlertCircle className="mb-3 text-red-500" />
-      <p className="font-semibold text-red-800">No pudimos cargar los datos</p>
-      <p className="mt-1 text-sm text-red-600">{message}</p>
-    </div>
+    <StateCard
+      role="status"
+      icon={<LoaderCircle size={32} className="animate-spin" />}
+      title={label}
+      text="Esto puede tardar unos segundos."
+    />
   );
 }
 
-export function EmptyState({ message }: { message: string }) {
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex min-h-56 flex-col items-center justify-center text-center text-slate-500">
-      <Inbox className="mb-3" />
-      <p>{message}</p>
-    </div>
+    <StateCard
+      role="alert"
+      icon={<CloudOff size={32} />}
+      title="No pudimos cargar los datos"
+      text={message}
+    >
+      {onRetry && (
+        <div className="pt-2">
+          <Button variant="secondary" onClick={onRetry}>
+            <RefreshCw size={20} aria-hidden="true" />
+            Reintentar
+          </Button>
+        </div>
+      )}
+    </StateCard>
+  );
+}
+
+export function EmptyState({ message, title }: { message: string; title?: string }) {
+  return title ? (
+    <StateCard icon={<Inbox size={32} />} title={title} text={message} />
+  ) : (
+    <StateCard icon={<Inbox size={32} />} title={message} />
   );
 }

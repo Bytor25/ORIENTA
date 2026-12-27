@@ -30,6 +30,8 @@ ENV NODE_ENV=production \
 # El resultado "standalone" trae solo lo necesario para ejecutar (sin el resto de node_modules).
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
+# Archivos estáticos (logos en /brand): el modo standalone no los incluye por sí solo.
+COPY --from=build --chown=node:node /app/public ./public
 USER node
 EXPOSE 3000
 

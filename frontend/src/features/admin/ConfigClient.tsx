@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { adminGet, adminSend, AdminApiError, type AdminStation } from "@/api/admin";
+import { CircleAlert, CircleCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { Button, inputClass, PageHeader } from "@/features/admin/ui";
@@ -33,8 +34,8 @@ const num = (text: string) => (text.trim() === "" ? null : Number(text.replace("
 
 export function ConfigClient() {
   return (
-    <div className="space-y-8">
-      <PageHeader eyebrow="ADMINISTRACIÓN" title="Configuración" />
+    <div className="space-y-6">
+      <PageHeader title="Configuración" />
       <SettingsSection />
       <ThresholdsSection />
     </div>
@@ -46,8 +47,13 @@ function Message({ ok, text }: { ok: boolean; text: string }) {
   return (
     <p
       role={ok ? "status" : "alert"}
-      className={ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}
+      className={`flex items-center gap-2 text-sm leading-5 ${ok ? "text-ink" : "text-[#b91c1c]"}`}
     >
+      {ok ? (
+        <CircleCheck size={18} aria-hidden="true" />
+      ) : (
+        <CircleAlert size={18} aria-hidden="true" />
+      )}
       {text}
     </p>
   );
@@ -92,31 +98,33 @@ function SettingsSection() {
   if (!settings) return <LoadingState />;
 
   return (
-    <Card>
-      <h2 className="text-lg font-bold">Parámetros del sistema</h2>
+    <Card className="p-4 md:p-6">
+      <h2 className="text-xl font-bold leading-7 text-ink">Parámetros del sistema</h2>
       <form onSubmit={save} className="mt-4 space-y-4">
-        {settings.map((s) => (
-          <label key={s.key} className="block text-sm font-medium text-slate-700">
-            {s.label}
-            <input
-              className={`${inputClass} max-w-xs`}
-              type="number"
-              min={s.minimum}
-              max={s.maximum}
-              value={draft[s.key] ?? ""}
-              onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value })}
-            />
-            <span className="mt-1 block text-xs font-normal text-slate-400">
-              Entre {s.minimum} y {s.maximum}; por defecto {s.default}
-            </span>
-            {fields[s.key] && (
-              <span role="alert" className="block text-xs font-normal text-red-600">
-                {fields[s.key]}
+        <div className="grid gap-5 md:grid-cols-2">
+          {settings.map((s) => (
+            <label key={s.key} className="block text-base font-bold leading-6 text-ink">
+              <span className="mb-1.5 block">{s.label}</span>
+              <input
+                className={`${inputClass} font-normal`}
+                type="number"
+                min={s.minimum}
+                max={s.maximum}
+                value={draft[s.key] ?? ""}
+                onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value })}
+              />
+              <span className="mt-1 block text-sm font-normal leading-5 text-ink-soft">
+                Entre {s.minimum} y {s.maximum}. Por defecto, {s.default}.
               </span>
-            )}
-          </label>
-        ))}
-        <div className="flex items-center gap-3">
+              {fields[s.key] && (
+                <span role="alert" className="block text-sm font-normal text-[#b91c1c]">
+                  {fields[s.key]}
+                </span>
+              )}
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
           <Button type="submit">Guardar parámetros</Button>
           <Message {...msg} />
         </div>
@@ -146,14 +154,14 @@ function ThresholdsSection() {
   if (!rows) return <LoadingState />;
 
   return (
-    <Card>
-      <h2 className="text-lg font-bold">Umbrales de alerta</h2>
-      <p className="mt-1 text-sm text-slate-500">
+    <Card className="p-4 md:p-6">
+      <h2 className="text-xl font-bold leading-7 text-ink">Umbrales de alerta</h2>
+      <p className="mt-1 text-base leading-6 text-ink-soft">
         Se genera una alerta cuando el valor supera el umbral. Sin umbral, la variable no genera
         alertas de este tipo. Estos valores definen el color de las estaciones en el mapa: son una
         decisión de la plataforma, no una norma oficial.
       </p>
-      <div className="mt-4 space-y-4">
+      <div className="mt-4 divide-y divide-line border-y border-line">
         {rows.map((r) => (
           <ThresholdRow key={r.variable} row={r} stations={stations} onChange={load} />
         ))}
@@ -195,68 +203,71 @@ function ThresholdRow({
   }
 
   const base = `/admin/thresholds/${row.variable}`;
-  const small = `${inputClass} w-28`;
+  const small = `${inputClass} mt-1 w-32 font-normal`;
 
   return (
-    <div className="rounded-xl border border-slate-100 p-4">
-      <h3 className="font-semibold">
-        {row.name} <span className="text-sm font-normal text-slate-400">({row.unit})</span>
-      </h3>
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <label className="text-xs text-slate-500">
-          Advertencia
-          <input
-            className={small}
-            inputMode="decimal"
-            value={warning}
-            onChange={(e) => setWarning(e.target.value)}
-          />
-        </label>
-        <label className="text-xs text-slate-500">
-          Crítico
-          <input
-            className={small}
-            inputMode="decimal"
-            value={critical}
-            onChange={(e) => setCritical(e.target.value)}
-          />
-        </label>
-        <Button
-          onClick={() =>
-            run(
-              () => adminSend("PUT", base, { warning: num(warning), critical: num(critical) }),
-              "Umbral guardado",
-            )
-          }
-        >
-          Guardar
-        </Button>
-        {(row.warning !== null || row.critical !== null) && (
+    <div className="py-4">
+      <div className="md:flex md:items-end md:gap-4">
+        <h3 className="text-base font-bold leading-6 text-ink md:w-60 md:shrink-0 md:pb-2">
+          {row.name} <span className="font-normal text-ink-soft">{row.unit}</span>
+        </h3>
+        <div className="mt-3 flex flex-wrap items-end gap-3 md:mt-0">
+          <label className="text-sm font-bold leading-5 text-ink">
+            Advertencia
+            <input
+              className={small}
+              inputMode="decimal"
+              value={warning}
+              onChange={(e) => setWarning(e.target.value)}
+            />
+          </label>
+          <label className="text-sm font-bold leading-5 text-ink">
+            Crítico
+            <input
+              className={small}
+              inputMode="decimal"
+              value={critical}
+              onChange={(e) => setCritical(e.target.value)}
+            />
+          </label>
           <Button
-            variant="ghost"
+            variant="secondary"
             onClick={() =>
-              run(async () => {
-                await adminSend("DELETE", base);
-                setWarning("");
-                setCritical("");
-              }, "Umbral quitado")
+              run(
+                () => adminSend("PUT", base, { warning: num(warning), critical: num(critical) }),
+                "Umbral guardado",
+              )
             }
           >
-            Quitar
+            Guardar
           </Button>
-        )}
-        <Message {...msg} />
+          {(row.warning !== null || row.critical !== null) && (
+            <Button
+              variant="ghost"
+              onClick={() =>
+                run(async () => {
+                  await adminSend("DELETE", base);
+                  setWarning("");
+                  setCritical("");
+                }, "Umbral quitado")
+              }
+            >
+              Quitar
+            </Button>
+          )}
+          <Message {...msg} />
+        </div>
       </div>
 
       {row.overrides.length > 0 && (
-        <ul className="mt-3 space-y-1 text-sm">
+        <ul className="mt-3 space-y-1 text-base">
           {row.overrides.map((o) => (
             <li key={o.station_id} className="flex flex-wrap items-center gap-3">
-              <span className="text-slate-600">
+              <span className="text-ink-soft">
                 {o.station_code}: advertencia {o.warning}, crítico {o.critical}
               </span>
               <button
-                className="text-xs text-red-600 hover:underline"
+                className="min-h-8 text-sm text-[#b91c1c] underline"
                 onClick={() =>
                   run(
                     () =>
@@ -276,14 +287,14 @@ function ThresholdRow({
       )}
 
       <details className="mt-3">
-        <summary className="cursor-pointer text-xs font-semibold text-leaf">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-base text-brand-dark underline">
           Excepción para una estación
         </summary>
         <div className="mt-2 flex flex-wrap items-end gap-3">
-          <label className="text-xs text-slate-500">
+          <label className="text-sm font-bold leading-5 text-ink">
             Estación
             <select
-              className={`${inputClass} w-56`}
+              className={`${inputClass} mt-1 w-56 font-normal`}
               value={station}
               onChange={(e) => setStation(e.target.value)}
             >
@@ -295,7 +306,7 @@ function ThresholdRow({
               ))}
             </select>
           </label>
-          <label className="text-xs text-slate-500">
+          <label className="text-sm font-bold leading-5 text-ink">
             Advertencia
             <input
               className={small}
@@ -304,7 +315,7 @@ function ThresholdRow({
               onChange={(e) => setOWarning(e.target.value)}
             />
           </label>
-          <label className="text-xs text-slate-500">
+          <label className="text-sm font-bold leading-5 text-ink">
             Crítico
             <input
               className={small}

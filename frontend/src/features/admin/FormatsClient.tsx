@@ -10,10 +10,21 @@ import {
   type FormatTestResult,
   type FormatVersion,
 } from "@/api/admin";
+import { ChevronDown, History, Info, Pencil, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/states";
-import { Button, Field, inputClass, Modal, PageHeader } from "@/features/admin/ui";
-import { formatDate } from "@/lib/utils";
+import {
+  Button,
+  ErrorText,
+  Field,
+  inputClass,
+  Modal,
+  PageHeader,
+  tableClass,
+  tdClass,
+  thClass,
+} from "@/features/admin/ui";
+import { formatDateTime as formatDate } from "@/lib/utils";
 
 type Dialog =
   | { kind: "create" }
@@ -57,74 +68,107 @@ export function FormatsClient() {
   const formatOf = (code: string) => formats.find((f) => f.stations.includes(code))?.id ?? "";
 
   return (
-    <div className="space-y-8">
-      <PageHeader eyebrow="ADMINISTRACIÓN" title="Formatos del mensaje MQTT">
-        <Button onClick={() => setDialog({ kind: "create" })}>Nuevo formato</Button>
+    <div className="space-y-6">
+      <PageHeader title="Formatos del mensaje MQTT">
+        <Button onClick={() => setDialog({ kind: "create" })}>
+          <Plus size={20} aria-hidden="true" />
+          Crear formato
+        </Button>
       </PageHeader>
 
-      <p className="max-w-3xl text-sm text-slate-500">
-        Por defecto las estaciones usan el formato base del contrato. Un formato propio indica en
-        qué parte del mensaje viene cada dato, para estaciones que no pueden enviar el formato base.
-        Cada cambio se guarda como una versión nueva.
+      <p className="flex w-fit max-w-full items-start gap-3 rounded-xl bg-cream px-4 py-3 text-base leading-6 text-ink">
+        <Info size={22} className="mt-px shrink-0" aria-hidden="true" />
+        Por defecto, las estaciones usan el formato base del contrato.
       </p>
 
-      {notice && (
-        <p
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700"
-        >
-          {notice}
+      {notice && <ErrorText>{notice}</ErrorText>}
+
+      <Card className="p-4 md:p-6">
+        <h2 className="text-xl font-bold leading-7 text-ink">Formatos propios</h2>
+        <p className="mt-1 text-base leading-6 text-ink-soft">
+          Un formato propio indica en qué parte del mensaje viene cada dato, para estaciones que no
+          pueden enviar el formato base. Cada cambio se guarda como una versión nueva.
         </p>
-      )}
-
-      <section className="grid gap-4 lg:grid-cols-2">
-        {formats.length === 0 && (
-          <p className="text-sm text-slate-400">Aún no hay formatos propios.</p>
+        {formats.length === 0 ? (
+          <div className="mt-4 rounded-xl bg-canvas px-4 py-6 text-center">
+            <p className="text-lg font-bold leading-6 text-ink">Aún no hay formatos propios</p>
+            <p className="text-sm leading-5 text-ink-soft">Cuando crees uno, aparecerá aquí.</p>
+          </div>
+        ) : (
+          <ul className="mt-4 grid gap-4 lg:grid-cols-2">
+            {formats.map((f) => (
+              <li key={f.id} className="rounded-xl border border-line p-4">
+                <h3 className="text-lg font-bold leading-6 text-ink">{f.name}</h3>
+                <p className="text-base leading-6 text-ink-soft">
+                  {f.description ?? "Sin descripción"}
+                </p>
+                <p className="mt-2 text-sm leading-5 text-ink-soft">
+                  Versión {f.version} · Lo usan:{" "}
+                  {f.stations.length ? f.stations.join(", ") : "ninguna estación"}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Button
+                    variant="secondary"
+                    onClick={() => setDialog({ kind: "edit", format: f })}
+                  >
+                    <Pencil size={20} aria-hidden="true" />
+                    Editar y probar
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setDialog({ kind: "history", format: f })}
+                  >
+                    <History size={20} aria-hidden="true" />
+                    Historial
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
-        {formats.map((f) => (
-          <Card key={f.id}>
-            <h2 className="text-lg font-bold">{f.name}</h2>
-            <p className="text-sm text-slate-500">{f.description ?? "Sin descripción"}</p>
-            <p className="mt-2 text-xs text-slate-400">
-              Versión {f.version} · Lo usan:{" "}
-              {f.stations.length ? f.stations.join(", ") : "ninguna estación"}
-            </p>
-            <div className="mt-4 flex gap-2 border-t border-slate-100 pt-4">
-              <Button variant="ghost" onClick={() => setDialog({ kind: "edit", format: f })}>
-                Editar y probar
-              </Button>
-              <Button variant="ghost" onClick={() => setDialog({ kind: "history", format: f })}>
-                Historial
-              </Button>
-            </div>
-          </Card>
-        ))}
-      </section>
+      </Card>
 
-      <Card>
-        <h2 className="text-lg font-bold">Formato de cada estación</h2>
-        <ul className="mt-3 divide-y divide-slate-100">
+      <Card className="p-4 md:p-6">
+        <h2 className="text-xl font-bold leading-7 text-ink">Formato de cada estación</h2>
+        <table className={`${tableClass} mt-4 max-md:hidden`}>
+          <thead>
+            <tr>
+              {["Estación", "ID", "Formato"].map((h) => (
+                <th key={h} scope="col" className={thClass}>
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {stations.map((s) => (
+              <tr key={s.id}>
+                <td className={`${tdClass} font-bold`}>{s.name}</td>
+                <td className={`${tdClass} text-ink-soft`}>{s.code}</td>
+                <td className={`${tdClass} w-[320px]`}>
+                  <FormatSelect
+                    station={s}
+                    formats={formats}
+                    value={formatOf(s.code)}
+                    onPick={assign}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <ul className="mt-4 divide-y divide-line border-t border-line md:hidden">
           {stations.map((s) => (
-            <li
-              key={s.id}
-              className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"
-            >
-              <span>
-                {s.name} <span className="text-slate-400">({s.code})</span>
-              </span>
-              <select
-                aria-label={`Formato de ${s.name}`}
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm"
+            <li key={s.id} className="space-y-2 py-3">
+              <p className="text-base font-bold leading-6 text-ink">
+                {s.name} <span className="font-normal text-ink-soft">({s.code})</span>
+              </p>
+              <FormatSelect
+                station={s}
+                formats={formats}
                 value={formatOf(s.code)}
-                onChange={(e) => assign(s, e.target.value)}
-              >
-                <option value="">Formato base del contrato</option>
-                {formats.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
+                onPick={assign}
+              />
             </li>
           ))}
         </ul>
@@ -160,6 +204,41 @@ export function FormatsClient() {
         />
       )}
     </div>
+  );
+}
+
+function FormatSelect({
+  station,
+  formats,
+  value,
+  onPick,
+}: {
+  station: AdminStation;
+  formats: FormatInfo[];
+  value: number | "";
+  onPick: (station: AdminStation, value: string) => void;
+}) {
+  return (
+    <span className="relative block">
+      <select
+        aria-label={`Formato de ${station.name}`}
+        className={`${inputClass} appearance-none pr-10`}
+        value={value}
+        onChange={(e) => onPick(station, e.target.value)}
+      >
+        <option value="">Formato base del contrato</option>
+        {formats.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.name}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        size={20}
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+      />
+    </span>
   );
 }
 
@@ -232,8 +311,8 @@ function EditorDialog({
   }
 
   return (
-    <Modal title={format ? `Editar ${format.name}` : "Nuevo formato"} onClose={onClose}>
-      <div className="max-h-[72vh] space-y-3 overflow-y-auto pr-1">
+    <Modal title={format ? `Editar ${format.name}` : "Crear formato"} onClose={onClose} wide>
+      <div className="space-y-4">
         {!format && (
           <>
             <Field label="Nombre" error={fields.name}>
@@ -257,7 +336,7 @@ function EditorDialog({
           hint="Rutas con puntos y corchetes: a.b[0].c. Se parte de un formato equivalente al base."
         >
           <textarea
-            className={`${inputClass} font-mono text-xs`}
+            className={`${inputClass} font-mono text-sm`}
             rows={10}
             spellCheck={false}
             value={text}
@@ -265,14 +344,14 @@ function EditorDialog({
           />
         </Field>
         {Object.entries(fields).map(([k, v]) => (
-          <p key={k} role="alert" className="text-xs text-red-600">
+          <p key={k} role="alert" className="text-sm text-[#b91c1c]">
             {k}: {v}
           </p>
         ))}
 
         <Field label="Mensaje de ejemplo para probar" hint="Probar no guarda ninguna lectura">
           <textarea
-            className={`${inputClass} font-mono text-xs`}
+            className={`${inputClass} font-mono text-sm`}
             rows={4}
             spellCheck={false}
             value={sample}
@@ -285,11 +364,11 @@ function EditorDialog({
         {result && <TestResult result={result} />}
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
+        <p role="alert" className="mt-3 text-sm text-[#b91c1c]">
           {error}
         </p>
       )}
-      <div className="mt-4 flex justify-end gap-2">
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
         <Button variant="ghost" onClick={onClose}>
           Cancelar
         </Button>
@@ -304,7 +383,7 @@ function TestResult({ result }: { result: FormatTestResult }) {
     return (
       <div
         role="alert"
-        className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700"
+        className="rounded-xl border border-status-crit bg-surface p-3 text-sm text-[#b91c1c]"
       >
         <p className="font-semibold">La definición no es válida</p>
         {Object.entries(result.definition_errors).map(([k, v]) => (
@@ -322,8 +401,8 @@ function TestResult({ result }: { result: FormatTestResult }) {
     ["No asignados a la estación", result.unassigned],
   ];
   return (
-    <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-      {result.sample_error && <p className="font-semibold text-red-700">{result.sample_error}</p>}
+    <div className="space-y-2 rounded-xl border border-line bg-canvas p-3 text-sm">
+      {result.sample_error && <p className="font-semibold text-[#b91c1c]">{result.sample_error}</p>}
       <p>
         Estación: {result.station?.found ? result.station.value : "no encontrada"}
         {result.station?.matches_station === false && " (no coincide con la estación indicada)"}
@@ -382,17 +461,17 @@ function HistoryDialog({
       {!versions ? (
         <LoadingState />
       ) : (
-        <ul className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto text-sm">
+        <ul className="divide-y divide-line text-base">
           {versions.map((v) => (
             <li key={v.number} className="flex items-center justify-between gap-3 py-2">
               <span>
                 Versión {v.number} · {formatDate(v.valid_from)}{" "}
-                {v.active && <strong className="text-leaf">· vigente</strong>}
+                {v.active && <strong className="text-brand-dark">· vigente</strong>}
               </span>
               {!v.active && (
                 <Button
                   variant="ghost"
-                  className="px-3 py-1 text-xs"
+
                   onClick={() => restore(v.number)}
                 >
                   Restaurar
@@ -403,11 +482,11 @@ function HistoryDialog({
         </ul>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
+        <p role="alert" className="mt-3 text-sm text-[#b91c1c]">
           {error}
         </p>
       )}
-      <div className="mt-4 flex justify-end">
+      <div className="mt-6 flex justify-end">
         <Button variant="ghost" onClick={onClose}>
           Cerrar
         </Button>
