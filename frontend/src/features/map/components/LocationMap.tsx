@@ -90,10 +90,7 @@ export default function LocationMap({ latitude, longitude, onPick, className, la
       ref={container}
       role="region"
       aria-label={label}
-      className={
-        className ??
-        "z-0 h-64 w-full overflow-hidden rounded-2xl border border-emerald-950/5 shadow-card"
-      }
+      className={className ?? "z-0 h-64 w-full overflow-hidden rounded-xl border border-line"}
     />
   );
 }

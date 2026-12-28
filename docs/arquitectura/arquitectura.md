@@ -112,7 +112,7 @@ flowchart TB
 | Contenedor | Tecnología | Responsabilidad | ADR |
 |------------|-----------|-----------------|-----|
 | **Caddy** | Caddy 2 | HTTPS con certificados automáticos; enruta `/` a la web y `/api` a la API; límite de frecuencia por IP | `ADR-0009` |
-| **Web** | Next.js 16, React 19, TypeScript, Tailwind, Recharts | Interfaz pública y de administración, en español | `ADR-0005`, `ADR-0008` |
+| **Web** | Next.js 16, React 19, TypeScript, Tailwind, Apache ECharts | Interfaz pública y de administración, en español | `ADR-0005`, `ADR-0008` |
 | **API** | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic | REST de consulta, administración, exportación y calibración; sesiones; control de rol | `ADR-0004` |
 | **Ingestor** | Python (mismo código que la API) | Se suscribe al bróker, interpreta cada mensaje con el formato de su estación, valida, guarda, recalcula estado y nivel de alerta, genera alertas | `ADR-0016` |
 | **Worker** | Python (mismo código) | Generación de archivos, cálculo periódico de estados (desconexión), limpiezas y entrenamiento de modelos | `ADR-0010` |
@@ -303,7 +303,7 @@ El repositorio contiene un prototipo funcional de consulta. La decisión del equ
 | Backend FastAPI con `api/v1`, `services`, `schemas`, `core`, `config` y pruebas | `backend/` | Se conserva como base de la API |
 | Patrón `SensorDataProvider` (clase abstracta con `get_stations`, `get_measurements`, `get_alerts`…) y `MockProvider` | `backend/app/providers/` | Pasa a ser el **puerto de lectura**; se agrega `TimescaleProvider` que consulta la base de datos. El `MockProvider` queda para pruebas y para trabajar sin base de datos |
 | Pantallas de panel, listado y detalle de estaciones y alertas | `frontend/src/app` y componentes | Se reutilizan y se conectan a la API real |
-| Gráficos con Recharts | `frontend/src/components/charts` | Se mantienen detrás de un componente propio (`ADR-0008`) |
+| Gráficos con Apache ECharts (antes Recharts) | `frontend/src/components/charts` | Se mantienen detrás de un componente propio (`ADR-0008`) |
 | Indicadores de funcionalidad (`features.ts`) | `frontend/src/lib` | Útiles para activar vistas por Release |
 | Textos en español (`i18n/es.ts`) | `frontend/src/i18n` | Se mantiene (`R-09`, `RNF-12`) |
 

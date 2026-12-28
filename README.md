@@ -212,7 +212,7 @@ Página → Componente → Servicio del frontend → API client → FastAPI
 - React
 - TypeScript en modo estricto
 - Tailwind CSS
-- Recharts
+- Apache ECharts
 - Lucide React
 
 ## Estructura de directorios

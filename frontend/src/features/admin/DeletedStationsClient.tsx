@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { adminGet, type DeletedStation } from "@/api/admin";
+import { ArrowLeft } from "lucide-react";
+import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
-import { Button, PageHeader } from "@/features/admin/ui";
-import { formatDate } from "@/lib/utils";
+import { PageHeader, tableClass, tdClass, thClass } from "@/features/admin/ui";
+import { formatDateTime } from "@/lib/utils";
 
 export function DeletedStationsClient() {
   const [items, setItems] = useState<DeletedStation[]>();
@@ -23,43 +25,60 @@ export function DeletedStationsClient() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="ADMINISTRACIÓN" title="Estaciones eliminadas">
-        <Link href="/admin/stations">
-          <Button variant="ghost">Volver a estaciones</Button>
+      <PageHeader title="Estaciones eliminadas">
+        <Link href="/admin/stations" className={buttonStyles("secondary")}>
+          <ArrowLeft size={20} aria-hidden="true" />
+          Volver a estaciones
         </Link>
       </PageHeader>
       {items.length === 0 ? (
-        <EmptyState message="No hay estaciones eliminadas" />
+        <EmptyState
+          title="No hay estaciones eliminadas"
+          message="Las estaciones que elimines aparecerán aquí."
+        />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map((s) => (
-            <Card key={s.id}>
-              <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">
-                {s.code}
-              </p>
-              <h2 className="mt-1 text-lg font-bold">{s.name}</h2>
-              <p className="mt-2 text-sm text-slate-500">
-                {s.address ?? "Sin dirección registrada"}
-              </p>
-              <dl className="mt-4 space-y-1 border-t border-slate-100 pt-4 text-sm">
-                <div>
-                  <dt className="inline text-slate-400">Eliminada: </dt>
-                  <dd className="inline">{formatDate(s.deleted_at)}</dd>
-                </div>
-                <div>
-                  <dt className="inline text-slate-400">Por: </dt>
-                  <dd className="inline">
+        <Card className="p-4 md:p-6">
+          <table className={`${tableClass} max-md:hidden`}>
+            <thead>
+              <tr>
+                {["Estación", "Dirección", "Eliminada", "Por", "Motivo"].map((h) => (
+                  <th key={h} scope="col" className={thClass}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((s) => (
+                <tr key={s.id}>
+                  <td className={tdClass}>
+                    <span className="font-bold">{s.name}</span>
+                    <span className="block text-sm leading-5 text-ink-soft">ID {s.code}</span>
+                  </td>
+                  <td className={tdClass}>{s.address ?? "Sin dirección registrada"}</td>
+                  <td className={tdClass}>{formatDateTime(s.deleted_at)}</td>
+                  <td className={tdClass}>
                     {s.deleted_by ? (s.deleted_by.name ?? "Usuario no disponible") : "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="inline text-slate-400">Motivo: </dt>
-                  <dd className="inline">{s.reason ?? "—"}</dd>
-                </div>
-              </dl>
-            </Card>
-          ))}
-        </div>
+                  </td>
+                  <td className={tdClass}>{s.reason ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ul className="divide-y divide-line md:hidden">
+            {items.map((s) => (
+              <li key={s.id} className="space-y-1 py-3 text-base">
+                <p className="text-lg font-bold leading-6 text-ink">{s.name}</p>
+                <p className="text-sm text-ink-soft">
+                  ID {s.code} · {s.address ?? "Sin dirección registrada"}
+                </p>
+                <p>Eliminada: {formatDateTime(s.deleted_at)}</p>
+                <p>Por: {s.deleted_by ? (s.deleted_by.name ?? "Usuario no disponible") : "—"}</p>
+                <p>Motivo: {s.reason ?? "—"}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
     </div>
   );

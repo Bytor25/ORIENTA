@@ -2,9 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { adminGet, adminSend, AdminApiError, type SensorInfo } from "@/api/admin";
+import { Check, Pause, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { StatusPill } from "@/components/ui/status-pill";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
-import { Button, Field, inputClass, Modal, PageHeader } from "@/features/admin/ui";
+import {
+  Button,
+  ErrorText,
+  Field,
+  inputClass,
+  Modal,
+  ModalActions,
+  PageHeader,
+  tableClass,
+  tdClass,
+  thClass,
+} from "@/features/admin/ui";
 
 interface Row {
   key: string;
@@ -55,62 +68,66 @@ export function SensorsClient() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="ADMINISTRACIÓN" title="Catálogo de sensores">
-        <Button onClick={() => setEditing("new")}>Nuevo sensor</Button>
+      <PageHeader title="Catálogo de sensores">
+        <Button onClick={() => setEditing("new")}>
+          <Plus size={20} aria-hidden="true" />
+          Crear sensor
+        </Button>
       </PageHeader>
-      {notice && (
-        <p
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700"
-        >
-          {notice}
-        </p>
-      )}
+      {notice && <ErrorText>{notice}</ErrorText>}
       {sensors.length === 0 ? (
-        <EmptyState message="El catálogo está vacío" />
+        <EmptyState title="El catálogo está vacío" message="Crea el primer sensor." />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid items-start gap-5 lg:grid-cols-2">
           {sensors.map((s) => (
-            <Card key={s.key}>
+            <Card key={s.key} className="p-4 md:p-6">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-leaf">
-                    {s.key}
-                  </p>
-                  <h2 className="mt-1 text-lg font-bold">{s.short_name}</h2>
-                  <p className="text-sm text-slate-500">
+                <div className="min-w-0">
+                  <h2 className="text-xl font-bold leading-7 text-ink">{s.short_name}</h2>
+                  <p className="text-base leading-6 text-ink-soft">
                     {[s.manufacturer, s.model].filter(Boolean).join(" · ")}
                   </p>
                 </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                  {s.active ? "Activo" : "Desactivado"}
-                </span>
+                {s.active ? (
+                  <StatusPill tone="ok" icon={Check} label="Activo" />
+                ) : (
+                  <StatusPill tone="inactive" icon={Pause} label="Desactivado" />
+                )}
               </div>
-              <ul className="mt-3 space-y-1 text-sm">
-                {s.variables.map((v) => (
-                  <li key={v.key} className="flex justify-between gap-3">
-                    <span>
-                      {v.name}{" "}
-                      <span className="text-slate-400">
-                        ({v.key}, {v.unit})
-                      </span>
-                    </span>
-                    <span className="text-xs text-slate-400">
-                      {v.minimum === null && v.maximum === null
-                        ? "sin rango físico"
-                        : `rango ${v.minimum ?? "—"} a ${v.maximum ?? "—"}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 text-xs text-slate-400">
-                {s.station_count} estación(es)
+              <div className="mt-4 overflow-x-auto">
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      {["Variable", "Clave", "Unidad", "Rango físico"].map((h) => (
+                        <th key={h} scope="col" className={thClass}>
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.variables.map((v) => (
+                      <tr key={v.key}>
+                        <td className={tdClass}>{v.name}</td>
+                        <td className={tdClass}>{v.key}</td>
+                        <td className={tdClass}>{v.unit}</td>
+                        <td className={tdClass}>
+                          {v.minimum === null && v.maximum === null
+                            ? "Sin definir"
+                            : `${v.minimum ?? "—"} a ${v.maximum ?? "—"}`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-3 text-base leading-6 text-ink-soft">
+                En uso en {s.station_count} {s.station_count === 1 ? "estación" : "estaciones"}
                 {s.datasheet_url && (
                   <>
-                    {" "}
-                    ·{" "}
+                    {" · "}
                     <a
-                      className="underline"
+                      className="text-brand-dark underline"
                       href={s.datasheet_url}
                       target="_blank"
                       rel="noreferrer"
@@ -120,23 +137,25 @@ export function SensorsClient() {
                   </>
                 )}
               </p>
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                <Button variant="ghost" onClick={() => setEditing(s)}>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Button variant="secondary" onClick={() => setEditing(s)}>
+                  <Pencil size={20} aria-hidden="true" />
                   Editar
                 </Button>
                 <Button
-                  variant="ghost"
+                  variant="secondary"
                   onClick={() =>
                     run(() => adminSend("PATCH", `/admin/sensors/${s.key}`, { active: !s.active }))
                   }
                 >
+                  <Power size={20} aria-hidden="true" />
                   {s.active ? "Desactivar" : "Activar"}
                 </Button>
                 <Button
-                  variant="ghost"
-                  className="text-red-600"
+                  variant="dangerOutline"
                   onClick={() => run(() => adminSend("DELETE", `/admin/sensors/${s.key}`))}
                 >
+                  <Trash2 size={20} aria-hidden="true" />
                   Eliminar
                 </Button>
               </div>
@@ -226,10 +245,10 @@ function SensorDialog({
     }
   }
 
-  const small = `${inputClass} !mt-0`;
+  const small = inputClass;
   return (
-    <Modal title={sensor ? `Editar ${sensor.short_name}` : "Nuevo sensor"} onClose={onClose}>
-      <div className="max-h-[70vh] space-y-3 overflow-y-auto pr-1">
+    <Modal title={sensor ? `Editar ${sensor.short_name}` : "Crear sensor"} onClose={onClose} wide>
+      <div className="space-y-4">
         <Field label="Nombre corto" error={fields.short_name}>
           <input
             className={inputClass}
@@ -264,9 +283,9 @@ function SensorDialog({
           </Field>
         )}
         <fieldset>
-          <legend className="text-sm font-medium text-slate-700">Variables</legend>
+          <legend className="mb-1 text-base font-bold leading-6 text-ink">Variables</legend>
           {fields.variables && (
-            <p role="alert" className="text-xs text-red-600">
+            <p role="alert" className="text-xs text-[#b91c1c]">
               {fields.variables}
             </p>
           )}
@@ -274,7 +293,7 @@ function SensorDialog({
             {rows.map((r, i) => (
               <div
                 key={i}
-                className="grid grid-cols-2 gap-2 rounded-lg border border-slate-100 p-2"
+                className="grid grid-cols-1 gap-3 rounded-xl border border-line p-3 sm:grid-cols-2"
               >
                 <input
                   className={small}
@@ -327,7 +346,7 @@ function SensorDialog({
                 />
                 <button
                   type="button"
-                  className="col-span-2 text-left text-xs text-red-600 hover:underline"
+                  className="min-h-11 text-left text-base text-[#b91c1c] underline sm:col-span-2"
                   onClick={() => {
                     if (r.existing) setRemoved([...removed, r.key]);
                     setRows(rows.filter((_, j) => j !== i));
@@ -340,8 +359,8 @@ function SensorDialog({
           </div>
           <Button
             type="button"
-            variant="ghost"
-            className="mt-2"
+            variant="secondary"
+            className="mt-3"
             onClick={() => setRows([...rows, emptyRow()])}
           >
             Agregar variable
@@ -349,16 +368,16 @@ function SensorDialog({
         </fieldset>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
-          {error}
-        </p>
+        <div className="mt-4">
+          <ErrorText>{error}</ErrorText>
+        </div>
       )}
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
+      <ModalActions>
+        <Button variant="secondary" onClick={onClose}>
           Cancelar
         </Button>
         <Button onClick={save}>Guardar</Button>
-      </div>
+      </ModalActions>
     </Modal>
   );
 }

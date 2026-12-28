@@ -41,6 +41,15 @@ Usar **Recharts** para las vistas públicas y de analítica, **siempre a través
 - Hay que consolidar `components/charts` (hoy hay varios componentes parecidos).
 - Verificar la accesibilidad (`RNF-02`): el nivel o estado no debe depender solo del color.
 
+## Actualización 2026-12-27: se migra a Apache ECharts
+
+Según `migracion-recharts-a-echarts.md` (decisión `D-77` y `ADR-008` del repositorio de documentación,
+2026-12-21), la librería definitiva es **Apache ECharts**; esta decisión de Recharts queda **reemplazada**.
+El frontend se migró a **ECharts 6.1.0**, usado solo desde `components/charts` (`EChart.tsx` es el
+envoltorio; el estilo está en `theme.ts` y `echarts-setup.ts`). Se conservan las reglas: la librería no
+se importa en páginas ni en `features/`, los huecos sin datos no se interpolan (`RN-34`) y el color no
+es la única señal (`RNF-02`).
+
 ## Aceptación
 
 Pendiente de registrar en el acta del Release.

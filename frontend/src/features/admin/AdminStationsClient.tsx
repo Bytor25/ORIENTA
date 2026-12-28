@@ -2,7 +2,23 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Eye, EyeOff, KeyRound, Pencil, Power, Trash2 } from "lucide-react";
+import {
+  Check,
+  Cpu,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Minus,
+  Pause,
+  Pencil,
+  Plus,
+  Power,
+  Search,
+  Trash2,
+  TriangleAlert,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import {
   adminGet,
   adminSend,
@@ -10,32 +26,46 @@ import {
   type AdminStation,
   type Credentials,
 } from "@/api/admin";
+import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FieldLabel } from "@/components/ui/form";
+import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
-import { Button, Field, inputClass, Modal, PageHeader } from "@/features/admin/ui";
-import { publicApi } from "@/api/services/public";
-import { formatDate } from "@/lib/utils";
-
-const stateLabels: Record<string, string> = {
-  NoData: "Sin datos",
-  Active: "Activa",
-  Warning: "Con advertencia",
-  Error: "Con error",
-  Inactive: "Deshabilitada",
-  Hidden: "Oculta",
-};
+import {
+  ActionMenu,
+  Button,
+  ErrorText,
+  Field,
+  inputClass,
+  Modal,
+  PageHeader,
+  tableClass,
+  tdClass,
+  thClass,
+  type MenuItem,
+} from "@/features/admin/ui";
+import { formatDateTime } from "@/lib/utils";
 
 type Dialog =
   | { kind: "disable"; station: AdminStation }
   | { kind: "delete"; station: AdminStation }
   | { kind: "credentials"; station: AdminStation };
 
+const stateStyle: Record<string, { tone: StatusTone; icon: LucideIcon; label: string }> = {
+  NoData: { tone: "nodata", icon: Minus, label: "Sin datos" },
+  Active: { tone: "ok", icon: Check, label: "Activa" },
+  Warning: { tone: "warn", icon: TriangleAlert, label: "Advertencia" },
+  Error: { tone: "crit", icon: X, label: "Con error" },
+  Inactive: { tone: "inactive", icon: Pause, label: "Deshabilitada" },
+  Hidden: { tone: "hidden", icon: EyeOff, label: "Oculta" },
+};
+
 export function AdminStationsClient() {
   const [stations, setStations] = useState<AdminStation[]>();
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [notice, setNotice] = useState("");
-  const [names, setNames] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState("");
 
   const load = useCallback(() => {
     adminGet<AdminStation[]>("/admin/stations")
@@ -43,12 +73,6 @@ export function AdminStationsClient() {
       .catch((e: Error) => setError(e.message));
   }, []);
   useEffect(load, [load]);
-  useEffect(() => {
-    publicApi
-      .catalog()
-      .then((c) => setNames(Object.fromEntries(c.map((s) => [s.key, s.name]))))
-      .catch(() => undefined);
-  }, []);
 
   async function act(station: AdminStation) {
     setNotice("");
@@ -65,86 +89,157 @@ export function AdminStationsClient() {
   if (error) return <ErrorState message={error} />;
   if (!stations) return <LoadingState />;
 
+  const term = search.trim().toLowerCase();
+  const shown = term
+    ? stations.filter((s) =>
+        [s.name, s.code, s.address ?? ""].some((text) => text.toLowerCase().includes(term)),
+      )
+    : stations;
+
+  const menuFor = (s: AdminStation): MenuItem[] => [
+    { label: "Editar estación", icon: Pencil, href: `/admin/stations/${s.id}` },
+    { label: "Sensores de la estación", icon: Cpu, href: `/admin/stations/${s.id}#sensores` },
+    ...(s.action_label
+      ? [
+          {
+            label: s.action_label === "Mostrar" ? "Mostrar" : s.action_label,
+            icon: s.action_label === "Mostrar" ? Eye : Power,
+            onSelect: () => act(s),
+          },
+        ]
+      : []),
+    {
+      label: "Regenerar credenciales",
+      icon: KeyRound,
+      onSelect: () => setDialog({ kind: "credentials", station: s }),
+    },
+    {
+      label: "Eliminar estación",
+      icon: Trash2,
+      danger: true,
+      onSelect: () => setDialog({ kind: "delete", station: s }),
+    },
+  ];
+
+  const stateOf = (s: AdminStation) => stateStyle[s.state] ?? stateStyle.NoData;
+  const stationLink = (s: AdminStation) => (
+    <Link
+      href={`/stations/${encodeURIComponent(s.code)}`}
+      className="font-bold text-brand-dark underline"
+    >
+      {s.name}
+    </Link>
+  );
+
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="ADMINISTRACIÓN" title="Gestión de estaciones">
-        <Link href="/admin/stations/deleted">
-          <Button variant="ghost">Estaciones eliminadas</Button>
+      <PageHeader title="Administrar estaciones">
+        <Link href="/admin/stations/deleted" className={buttonStyles("secondary")}>
+          Estaciones eliminadas
         </Link>
-        <Link href="/admin/stations/new">
-          <Button>Nueva estación</Button>
+        <Link href="/admin/stations/new" className={buttonStyles("primary")}>
+          <Plus size={20} aria-hidden="true" />
+          Crear estación
         </Link>
       </PageHeader>
 
-      {notice && (
-        <p
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700"
-        >
-          {notice}
-        </p>
-      )}
+      {notice && <ErrorText>{notice}</ErrorText>}
 
       {stations.length === 0 ? (
-        <EmptyState message="Aún no hay estaciones registradas" />
+        <EmptyState
+          title="Aún no hay estaciones registradas"
+          message="Crea la primera estación para empezar."
+        />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {stations.map((s) => (
-            <Card key={s.id}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-leaf">
-                    {s.code}
-                  </p>
-                  <h2 className="mt-1 text-lg font-bold">{s.name}</h2>
-                </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                  {s.state === "Hidden" ? "Oculta" : (stateLabels[s.state] ?? s.state)}
-                </span>
-              </div>
-              <p className="mt-3 text-sm text-slate-500">
-                {s.address ?? "Sin dirección registrada"}
-              </p>
-              <p className="mt-2 text-xs text-slate-400">
-                Sensores: {s.sensors.map((k) => names[k] ?? k).join(", ") || "ninguno"} · Último
-                envío: {formatDate(s.last_message_at, true)}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                <Link href={`/admin/stations/${s.id}`}>
-                  <Button variant="ghost" aria-label={`Editar ${s.name}`}>
-                    <Pencil size={14} className="mr-1 inline" />
-                    Editar
-                  </Button>
-                </Link>
-                {s.action_label && (
-                  <Button variant="ghost" onClick={() => act(s)}>
-                    {s.action_label === "Mostrar" ? (
-                      <Eye size={14} className="mr-1 inline" />
-                    ) : (
-                      <Power size={14} className="mr-1 inline" />
-                    )}
-                    {s.action_label}
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  onClick={() => setDialog({ kind: "credentials", station: s })}
-                >
-                  <KeyRound size={14} className="mr-1 inline" />
-                  Credenciales
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="text-red-600"
-                  onClick={() => setDialog({ kind: "delete", station: s })}
-                >
-                  <Trash2 size={14} className="mr-1 inline" />
-                  Eliminar
-                </Button>
-              </div>
-            </Card>
-          ))}
-        </div>
+        <Card className="p-4 md:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <label className="block w-full md:w-[360px]">
+              <FieldLabel>Buscar estación</FieldLabel>
+              <span className="relative block">
+                <Search
+                  size={20}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft"
+                />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Nombre, ID o dirección"
+                  className={`${inputClass} pl-10`}
+                />
+              </span>
+            </label>
+            <p className="text-sm leading-5 text-ink-soft">
+              {shown.length} {shown.length === 1 ? "estación" : "estaciones"}
+            </p>
+          </div>
+
+          {shown.length === 0 ? (
+            <p className="mt-5 text-base text-ink-soft">No hay estaciones para esta búsqueda.</p>
+          ) : (
+            <>
+              <table className={`${tableClass} mt-5 max-md:hidden`}>
+                <thead>
+                  <tr>
+                    {["Estación", "Estado", "Dirección", "Sensores", "Último dato"].map((h) => (
+                      <th key={h} scope="col" className={thClass}>
+                        {h}
+                      </th>
+                    ))}
+                    <th scope="col" className={`${thClass} text-right`}>
+                      Acciones
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((s) => {
+                    const st = stateOf(s);
+                    return (
+                      <tr key={s.id}>
+                        <td className={tdClass}>
+                          {stationLink(s)}
+                          <span className="block text-sm leading-5 text-ink-soft">ID {s.code}</span>
+                        </td>
+                        <td className={tdClass}>
+                          <StatusPill tone={st.tone} icon={st.icon} label={st.label} />
+                        </td>
+                        <td className={tdClass}>{s.address ?? "Sin dirección registrada"}</td>
+                        <td className={tdClass}>{sensorCount(s)}</td>
+                        <td className={tdClass}>{formatDateTime(s.last_message_at)}</td>
+                        <td className={`${tdClass} text-right`}>
+                          <ActionMenu label={`Acciones de ${s.name}`} items={menuFor(s)} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              <ul className="mt-4 divide-y divide-line border-t border-line md:hidden">
+                {shown.map((s) => {
+                  const st = stateOf(s);
+                  return (
+                    <li key={s.id} className="flex items-start justify-between gap-2 py-3">
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-lg leading-6">{stationLink(s)}</p>
+                        <p className="text-sm leading-5 text-ink-soft">ID {s.code}</p>
+                        <StatusPill tone={st.tone} icon={st.icon} label={st.label} />
+                        <p className="text-sm leading-5 text-ink-soft">
+                          {s.address ?? "Sin dirección registrada"}
+                        </p>
+                        <p className="text-sm leading-5 text-ink-soft">
+                          {sensorCount(s)} · {formatDateTime(s.last_message_at)}
+                        </p>
+                      </div>
+                      <ActionMenu label={`Acciones de ${s.name}`} items={menuFor(s)} />
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </Card>
       )}
 
       {dialog?.kind === "disable" && (
@@ -173,6 +268,9 @@ export function AdminStationsClient() {
     </div>
   );
 }
+
+const sensorCount = (s: AdminStation) =>
+  `${s.sensors.length} ${s.sensors.length === 1 ? "sensor" : "sensores"}`;
 
 /** Regenerar credenciales (V-28): exige la contraseña; las anteriores dejan de funcionar al instante. */
 function CredentialsDialog({ station, onClose }: { station: AdminStation; onClose: () => void }) {
@@ -210,21 +308,21 @@ function CredentialsDialog({ station, onClose }: { station: AdminStation; onClos
       <Modal title={`Nuevas credenciales de ${station.name}`} onClose={onClose}>
         <p
           role="alert"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+          className="rounded-xl border border-cream bg-cream px-3 py-2 text-sm text-ink"
         >
           Cópielas ahora: <strong>no se volverán a mostrar</strong>. Las anteriores ya no funcionan.
         </p>
         {!creds.broker_synced && (
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-ink-soft">
             El bróker de este entorno no las tiene instaladas todavía.
           </p>
         )}
         <div className="mt-3 space-y-3">
           {rows.map(([label, value]) => (
             <div key={label}>
-              <p className="text-xs font-medium text-slate-500">{label}</p>
+              <p className="text-xs font-medium text-ink-soft">{label}</p>
               <div className="mt-1 flex gap-2">
-                <code className="block flex-1 overflow-x-auto rounded-lg bg-slate-100 px-3 py-2 text-sm">
+                <code className="block flex-1 overflow-x-auto rounded-xl bg-canvas px-3 py-2 text-sm">
                   {value}
                 </code>
                 <Button
@@ -247,7 +345,7 @@ function CredentialsDialog({ station, onClose }: { station: AdminStation; onClos
 
   return (
     <Modal title={`Regenerar credenciales de ${station.name}`} onClose={onClose}>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-ink-soft">
         Las credenciales actuales dejarán de funcionar de inmediato: la estación no podrá publicar
         hasta que se configure con las nuevas.
       </p>
@@ -263,11 +361,11 @@ function CredentialsDialog({ station, onClose }: { station: AdminStation; onClos
         </Field>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
+        <p role="alert" className="mt-3 text-sm text-[#b91c1c]">
           {error}
         </p>
       )}
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
         <Button variant="ghost" onClick={onClose}>
           Cancelar
         </Button>
@@ -300,7 +398,7 @@ function DisableDialog({
   }
   return (
     <Modal title={`Deshabilitar ${station.name}`} onClose={onClose}>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-ink-soft">
         La estación dejará de recibir y mostrar lecturas nuevas.
       </p>
       <label className="mt-3 flex items-center gap-2 text-sm">
@@ -308,11 +406,11 @@ function DisableDialog({
         <EyeOff size={14} /> Ocultarla también del mapa y del listado público
       </label>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
+        <p role="alert" className="mt-3 text-sm text-[#b91c1c]">
           {error}
         </p>
       )}
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
         <Button variant="ghost" onClick={onClose}>
           Cancelar
         </Button>
@@ -348,7 +446,7 @@ function DeleteDialog({
   }
   return (
     <Modal title={`Eliminar ${station.name}`} onClose={onClose}>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-ink-soft">
         La estación desaparecerá de la plataforma. Sus datos se conservan, pero desde aquí no se
         puede deshacer.
       </p>
@@ -372,11 +470,11 @@ function DeleteDialog({
         </Field>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
+        <p role="alert" className="mt-3 text-sm text-[#b91c1c]">
           {error}
         </p>
       )}
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
         <Button variant="ghost" onClick={onClose}>
           Cancelar
         </Button>

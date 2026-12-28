@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { adminSend, AdminApiError, type Admin } from "@/api/admin";
+import { CircleCheck, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/features/admin/AuthProvider";
 import { NewPasswordFields, passwordIsValid } from "@/features/admin/PasswordFields";
@@ -37,15 +39,17 @@ export function ProfileClient() {
     }
   }
 
+  const row = "grid gap-1 border-b border-line py-3 md:grid-cols-[216px_1fr] md:gap-4";
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="MI CUENTA" title="Perfil" />
-      <Card className="max-w-xl space-y-4">
-        <dl className="space-y-3 text-sm">
-          <div>
-            <dt className="text-xs font-medium text-slate-500">Nombre</dt>
+      <PageHeader title="Mi perfil" />
+      <Card className="p-4 md:p-6">
+        <h2 className="text-xl font-bold leading-7 text-ink">Datos de la cuenta</h2>
+        <dl className="mt-3 text-base leading-6">
+          <div className={row}>
+            <dt className="text-ink-soft">Nombre</dt>
             {editing ? (
-              <dd className="mt-1">
+              <dd>
                 <input
                   className={inputClass}
                   aria-label="Nombre"
@@ -53,35 +57,39 @@ export function ProfileClient() {
                   onChange={(e) => setName(e.target.value)}
                 />
                 {error && (
-                  <p role="alert" className="mt-1 text-xs text-red-600">
+                  <p role="alert" className="mt-1 text-sm text-[#b91c1c]">
                     {error}
                   </p>
                 )}
               </dd>
             ) : (
-              <dd className="mt-1 text-base font-semibold">{admin.name}</dd>
+              <dd className="font-bold text-ink">{admin.name}</dd>
             )}
           </div>
-          <div>
-            <dt className="text-xs font-medium text-slate-500">Correo (no se puede cambiar)</dt>
-            <dd className="mt-1">{admin.email}</dd>
+          <div className={row}>
+            <dt className="text-ink-soft">Correo electrónico</dt>
+            <dd>
+              <span className="font-bold text-ink">{admin.email}</span>
+              <span className="block text-sm leading-5 text-ink-soft">No se puede cambiar.</span>
+            </dd>
           </div>
-          <div>
-            <dt className="text-xs font-medium text-slate-500">Rol</dt>
-            <dd className="mt-1">Administrador</dd>
+          <div className={row}>
+            <dt className="text-ink-soft">Rol</dt>
+            <dd className="font-bold text-ink">Administrador</dd>
           </div>
         </dl>
         {saved && !editing && (
-          <p role="status" className="text-sm text-emerald-700">
+          <p role="status" className="mt-3 flex items-center gap-2 text-base text-ink">
+            <CircleCheck size={20} aria-hidden="true" />
             {saved}
           </p>
         )}
-        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+        <div className="mt-4 flex flex-wrap gap-3">
           {editing ? (
             <>
               <Button onClick={save}>Guardar</Button>
               <Button
-                variant="ghost"
+                variant="secondary"
                 onClick={() => {
                   setEditing(false);
                   setName(admin.name);
@@ -93,25 +101,36 @@ export function ProfileClient() {
             </>
           ) : (
             <Button
-              variant="ghost"
               onClick={() => {
                 setEditing(true);
                 setSaved("");
               }}
             >
+              <Pencil size={20} aria-hidden="true" />
               Editar perfil
             </Button>
           )}
-          <Button variant="ghost" onClick={() => setDialog("password")}>
+          <Button variant="secondary" onClick={() => setDialog("password")}>
+            <KeyRound size={20} aria-hidden="true" />
             Cambiar contraseña
           </Button>
-          <Link href="/admin/administrators/new">
-            <Button variant="ghost">Registrar administrador</Button>
+          <Link href="/admin/administrators/new" className={buttonStyles("secondary")}>
+            <Plus size={20} aria-hidden="true" />
+            Registrar administrador
           </Link>
-          <Button variant="ghost" className="text-red-600" onClick={() => setDialog("delete")}>
-            Eliminar cuenta
-          </Button>
         </div>
+      </Card>
+      <Card className="flex flex-wrap items-center justify-between gap-4 p-4 md:p-6">
+        <div>
+          <h2 className="text-xl font-bold leading-7 text-ink">Eliminar cuenta</h2>
+          <p className="text-base leading-6 text-ink-soft">
+            Perderás el acceso de administrador a la plataforma.
+          </p>
+        </div>
+        <Button variant="dangerOutline" onClick={() => setDialog("delete")}>
+          <Trash2 size={20} aria-hidden="true" />
+          Eliminar cuenta
+        </Button>
       </Card>
       {dialog === "password" && <ChangePasswordDialog onClose={() => setDialog(null)} />}
       {dialog === "delete" && <DeleteAccountDialog onClose={() => setDialog(null)} />}
@@ -149,12 +168,12 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Cambiar contraseña" onClose={onClose}>
       {done ? (
-        <p role="status" className="text-sm text-emerald-700">
+        <p role="status" className="text-sm text-ink">
           Contraseña cambiada. Por seguridad debe iniciar sesión de nuevo…
         </p>
       ) : (
         <>
-          <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
+          <div className="space-y-4">
             <Field label="Contraseña actual" error={fields.current_password}>
               <input
                 className={inputClass}
@@ -171,16 +190,19 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
               onConfirm={setConfirm}
               error={fields.new_password}
             />
-            <Link href="/recover" className="block text-xs text-leaf hover:underline">
+            <Link
+              href="/recover"
+              className="inline-flex min-h-11 items-center text-base text-brand-dark underline"
+            >
               Olvidé mi contraseña
             </Link>
           </div>
           {error && (
-            <p role="alert" className="mt-3 text-sm text-red-600">
+            <p role="alert" className="mt-3 text-sm text-[#b91c1c]">
               {error}
             </p>
           )}
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
             <Button variant="ghost" onClick={onClose}>
               Cancelar
             </Button>
@@ -217,7 +239,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     <Modal title="Eliminar mi cuenta" onClose={onClose}>
       <p
         role="alert"
-        className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+        className="rounded-xl border border-status-crit bg-surface px-3 py-2 text-sm text-[#b91c1c]"
       >
         Esta acción es <strong>irreversible</strong>. Su nombre, correo y contraseña se borran; las
         acciones que hizo quedarán como “Usuario no disponible”. No se puede reactivar la cuenta.
@@ -234,11 +256,11 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         </Field>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
+        <p role="alert" className="mt-3 text-sm text-[#b91c1c]">
           {error}
         </p>
       )}
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
         <Button variant="ghost" onClick={onClose}>
           Cancelar
         </Button>

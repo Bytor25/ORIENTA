@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminGet, adminSend, AdminApiError, type SensorInfo } from "@/api/admin";
 import { Card } from "@/components/ui/card";
+import { ChoiceChip } from "@/components/ui/form";
 import { Button } from "@/features/admin/ui";
 
 /** Sensores de una estación ya creada: agregar y retirar (V-26). Sus lecturas se conservan. */
@@ -43,17 +44,17 @@ export function StationSensorsPanel({ stationId }: { stationId: number }) {
   const available = catalog.filter((s) => s.active && !have.has(s.key));
 
   return (
-    <Card className="max-w-2xl">
-      <h2 className="text-lg font-bold">Sensores de la estación</h2>
-      <ul className="mt-3 divide-y divide-slate-100">
+    <Card id="sensores" className="max-w-3xl scroll-mt-6 p-4 md:p-6">
+      <h2 className="text-xl font-bold leading-7 text-ink">Sensores de la estación</h2>
+      <ul className="mt-3 divide-y divide-line">
         {assigned.map((s) => (
-          <li key={s.key} className="flex items-center justify-between gap-3 py-2 text-sm">
+          <li key={s.key} className="flex items-center justify-between gap-3 py-2 text-base">
             <span>
               {s.short_name}{" "}
-              <span className="text-slate-400">({s.variables.map((v) => v.key).join(", ")})</span>
+              <span className="text-ink-soft">({s.variables.map((v) => v.key).join(", ")})</span>
             </span>
             <button
-              className="text-xs text-red-600 hover:underline"
+              className="min-h-11 text-base text-[#b91c1c] underline"
               onClick={() =>
                 run(
                   () => adminSend("DELETE", `/admin/stations/${stationId}/sensors/${s.key}`),
@@ -67,20 +68,20 @@ export function StationSensorsPanel({ stationId }: { stationId: number }) {
         ))}
       </ul>
       {available.length > 0 && (
-        <div className="mt-4 border-t border-slate-100 pt-4">
-          <p className="text-sm font-medium text-slate-700">Agregar sensores</p>
-          <div className="mt-2 flex flex-wrap gap-4">
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="mb-2 text-base font-bold leading-6 text-ink">Agregar sensores</p>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {available.map((s) => (
-              <label key={s.key} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={pick.includes(s.key)}
-                  onChange={(e) =>
-                    setPick(e.target.checked ? [...pick, s.key] : pick.filter((k) => k !== s.key))
-                  }
-                />
+              <ChoiceChip
+                key={s.key}
+                type="checkbox"
+                checked={pick.includes(s.key)}
+                onChange={(e) =>
+                  setPick(e.target.checked ? [...pick, s.key] : pick.filter((k) => k !== s.key))
+                }
+              >
                 {s.short_name}
-              </label>
+              </ChoiceChip>
             ))}
           </div>
           <Button
@@ -100,7 +101,7 @@ export function StationSensorsPanel({ stationId }: { stationId: number }) {
       {msg.text && (
         <p
           role={msg.ok ? "status" : "alert"}
-          className={`mt-3 text-sm ${msg.ok ? "text-emerald-700" : "text-red-600"}`}
+          className={`mt-3 text-base ${msg.ok ? "text-ink" : "text-[#b91c1c]"}`}
         >
           {msg.text}
         </p>

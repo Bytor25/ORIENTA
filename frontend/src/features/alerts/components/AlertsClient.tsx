@@ -12,17 +12,17 @@ const config = {
   critical: {
     label: "Criticas",
     icon: Siren,
-    styles: "bg-red-50 text-red-700 border-red-100",
+    styles: "bg-surface text-[#b91c1c] border-status-crit",
   },
   warning: {
     label: "Advertencias",
     icon: CircleAlert,
-    styles: "bg-amber-50 text-amber-700 border-amber-100",
+    styles: "bg-cream text-ink border-cream",
   },
   info: {
     label: "Informativas",
     icon: Info,
-    styles: "bg-sky-50 text-sky-700 border-sky-100",
+    styles: "bg-tint text-ink border-tint",
   },
 };
 
@@ -64,21 +64,21 @@ export function AlertsClient() {
                 items.map((alert) => (
                   <Card key={alert.id} className="p-4">
                     <div className="flex items-start justify-between gap-3">
-                      <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase text-slate-500">
+                      <span className="rounded-md bg-canvas px-2 py-1 text-[10px] font-bold uppercase text-ink-soft">
                         {alert.variable}
                       </span>
-                      <time className="text-[11px] text-slate-400">
+                      <time className="text-[11px] text-ink-soft">
                         {formatDate(alert.timestamp, true)}
                       </time>
                     </div>
                     <p className="mt-4 text-sm font-semibold">{alert.message}</p>
-                    <p className="mt-2 text-xs text-slate-500">
+                    <p className="mt-2 text-xs text-ink-soft">
                       Estacion: {alert.station_id} · Valor: {alert.value}
                     </p>
                   </Card>
                 ))
               ) : (
-                <p className="py-6 text-center text-sm text-slate-400">Sin alertas</p>
+                <p className="py-6 text-center text-sm text-ink-soft">Sin alertas</p>
               )}
             </div>
           </section>

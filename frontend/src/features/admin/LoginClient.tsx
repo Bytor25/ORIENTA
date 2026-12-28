@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminApiError } from "@/api/admin";
-import { Card } from "@/components/ui/card";
+import { AccessCard, AccessMessage } from "@/components/layout/access-card";
+import { FieldLabel, PasswordInput } from "@/components/ui/form";
 import { useAuth } from "@/features/admin/AuthProvider";
 import { Button, Field, inputClass } from "@/features/admin/ui";
 
@@ -32,49 +33,43 @@ export function LoginClient() {
   }
 
   return (
-    <div className="mx-auto max-w-sm pt-8">
-      <Card>
-        <h1 className="text-2xl font-bold">Iniciar sesión</h1>
-        <p className="mt-1 text-sm text-slate-500">Solo para administradores de la plataforma.</p>
-        <form onSubmit={submit} className="mt-6 space-y-4">
-          <Field label="Correo electrónico">
-            <input
-              className={inputClass}
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </Field>
-          <Field label="Contraseña">
-            <input
-              className={inputClass}
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
-          {error && (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          )}
-          <Button type="submit" disabled={busy || !email || !password} className="w-full">
-            {busy ? "Ingresando…" : "Ingresar"}
-          </Button>
-        </form>
-        <div className="mt-4 flex flex-col gap-1 text-sm">
-          <Link href="/recover" className="text-leaf hover:underline">
-            ¿Olvidó su contraseña?
+    <AccessCard
+      title="Iniciar sesión"
+      intro="Acceso solo para administradores. El mapa y los datos se consultan sin cuenta."
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Correo electrónico">
+          <input
+            className={inputClass}
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
+        <label className="block">
+          <FieldLabel>Contraseña</FieldLabel>
+          <PasswordInput
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        {error && <AccessMessage tone="error">{error}</AccessMessage>}
+        <Button type="submit" disabled={busy || !email || !password} className="w-full">
+          {busy ? "Ingresando…" : "Iniciar sesión"}
+        </Button>
+        <p className="text-center">
+          <Link
+            href="/recover"
+            className="inline-flex min-h-11 items-center font-bold text-brand-dark underline"
+          >
+            ¿Olvidaste tu contraseña?
           </Link>
-          <Link href="/" className="text-slate-500 hover:underline">
-            Volver al mapa
-          </Link>
-        </div>
-      </Card>
-    </div>
+        </p>
+      </form>
+    </AccessCard>
   );
 }

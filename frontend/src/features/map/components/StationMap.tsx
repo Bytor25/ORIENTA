@@ -4,62 +4,55 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { sensorStateLabels, stationTone } from "@/lib/status";
+import { createRoot, type Root } from "react-dom/client";
+import { StationPopup } from "@/features/map/components/StationPopup";
+import { stationTone } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import type { PublicStation } from "@/types/public";
 
 // Centro de Rionegro, Antioquia, si todavía no hay estaciones que encuadrar.
 const RIONEGRO: L.LatLngExpression = [6.1552, -75.3738];
 
-function el(tag: string, text?: string, className?: string) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text; // textContent: nada de lo que viene de la API se interpreta como HTML
-  if (className) node.className = className;
-  return node;
-}
-
-function summary(station: PublicStation, withLink: boolean, open: () => void) {
-  const box = el("div");
-  box.style.minWidth = "180px";
-  box.appendChild(el("strong", station.name));
-  box.appendChild(
-    el("div", `${station.code} · ${stationTone(station.state, station.alert_level).label}`),
-  );
-  box.appendChild(el("div", station.address ?? "Sin dirección registrada"));
-  const list = el("ul");
-  list.style.margin = "6px 0 0";
-  list.style.paddingLeft = "16px";
-  station.sensors.forEach((s) =>
-    list.appendChild(el("li", `${s.name}: ${sensorStateLabels[s.state]}`)),
-  );
-  box.appendChild(list);
-  if (station.alerts.length) {
-    box.appendChild(el("div", `En alerta: ${station.alerts.map((a) => a.variable).join(", ")}`));
-  }
-  if (withLink) {
-    const link = el("a", "Ver detalle");
-    link.setAttribute("href", `/stations/${encodeURIComponent(station.code)}`);
-    link.style.display = "inline-block";
-    link.style.marginTop = "6px";
-    link.style.fontWeight = "600";
-    link.addEventListener("click", (event) => {
-      event.preventDefault();
-      open();
-    });
-    box.appendChild(link);
-  }
-  return box;
+/** Marcador con forma de gota: color según el nivel y, dentro, barras (con datos) o un guion (sin datos). */
+function pinIcon(color: string, muted: boolean) {
+  const glyph = muted
+    ? '<rect x="9" y="14.5" width="14" height="3" rx="1.5" fill="#fff"/>'
+    : '<rect x="9" y="17" width="3.4" height="5" rx="1" fill="#fff"/><rect x="14.3" y="13" width="3.4" height="9" rx="1" fill="#fff"/><rect x="19.6" y="9" width="3.4" height="13" rx="1" fill="#fff"/>';
+  return L.divIcon({
+    className: "orienta-pin",
+    html: `<svg width="32" height="42" viewBox="0 0 32 42" aria-hidden="true"><path d="M16 40C16 40 3 26 3 16a13 13 0 0 1 26 0c0 10-13 24-13 24z" fill="${color}" stroke="#fff" stroke-width="2"/>${glyph}</svg>`,
+    iconSize: [32, 42],
+    iconAnchor: [16, 40],
+    popupAnchor: [0, -38],
+  });
 }
 
 /** Mapa de estaciones (V-02): un marcador por estación, con color según su nivel de alerta. */
-export default function StationMap({ stations }: { stations: PublicStation[] }) {
+export default function StationMap({
+  stations,
+  className,
+  onPopupChange,
+}: {
+  stations: PublicStation[];
+  className?: string;
+  /** Avisa cuando se abre o se cierra la ventana de una estación. */
+  onPopupChange?: (open: boolean) => void;
+}) {
   const router = useRouter();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
   const framed = useRef(false);
+  const drawn = useRef("");
+  const roots = useRef(new Set<Root>());
+  const popupChange = useRef(onPopupChange);
+  useEffect(() => {
+    popupChange.current = onPopupChange;
+  }, [onPopupChange]);
 
   useEffect(() => {
     if (!container.current || map.current) return;
+    const openRoots = roots.current;
     map.current = L.map(container.current, { scrollWheelZoom: true }).setView(RIONEGRO, 12);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
@@ -69,36 +62,61 @@ export default function StationMap({ stations }: { stations: PublicStation[] }) 
     return () => {
       map.current?.remove();
       map.current = null;
+      drawn.current = "";
+      const pending = [...openRoots];
+      openRoots.clear();
+      setTimeout(() => pending.forEach((root) => root.unmount()));
     };
   }, []);
 
   useEffect(() => {
     if (!map.current || !layer.current) return;
+    // La lista se refresca sola: si no cambió nada no se redibuja, para no cerrar la ventana abierta.
+    const signature = JSON.stringify(stations);
+    if (signature === drawn.current) return;
+    drawn.current = signature;
     layer.current.clearLayers();
-    const touch = window.matchMedia("(hover: none)").matches;
     const points: L.LatLngTuple[] = [];
 
     stations.forEach((station) => {
       if (station.latitude === null || station.longitude === null) return;
       const tone = stationTone(station.state, station.alert_level);
       const open = () => router.push(`/stations/${encodeURIComponent(station.code)}`);
-      const marker = L.circleMarker([station.latitude, station.longitude], {
-        radius: 11,
-        color: "#ffffff",
-        weight: 2,
-        fillColor: tone.marker,
-        fillOpacity: tone.muted ? 0.45 : 0.95, // sin datos o desconectada: gris y opaca
+      const marker = L.marker([station.latitude, station.longitude], {
+        icon: pinIcon(tone.marker, tone.muted),
+        title: `${station.name}: ${tone.label}`,
+        alt: `${station.name}: ${tone.label}`,
       });
-      if (touch) {
-        marker.bindPopup(() => summary(station, true, open));
-      } else {
-        marker.bindTooltip(() => summary(station, false, open), {
-          direction: "top",
-          sticky: false,
-        });
-        marker.on("click", open);
-      }
-      marker.getElement?.()?.setAttribute("aria-label", `${station.name}: ${tone.label}`);
+      marker.bindPopup(
+        L.popup({
+          closeButton: false,
+          className: "orienta-popup",
+          autoPanPaddingTopLeft: [16, 16],
+          autoPanPaddingBottomRight: [16, 120],
+          maxWidth: 340,
+        }),
+      );
+      let root: Root | null = null;
+      marker.on("popupopen", (event) => {
+        popupChange.current?.(true);
+        const node = document.createElement("div");
+        root = createRoot(node);
+        roots.current.add(root);
+        root.render(
+          <StationPopup station={station} onOpen={open} onClose={() => marker.closePopup()} />,
+        );
+        event.popup.setContent(node);
+        // El contenido se dibuja un instante después: se recalcula el tamaño para que el mapa se desplace y lo muestre entero.
+        setTimeout(() => event.popup.update(), 60);
+      });
+      marker.on("popupclose", () => {
+        popupChange.current?.(false);
+        const closing = root;
+        root = null;
+        if (!closing) return;
+        roots.current.delete(closing);
+        setTimeout(() => closing.unmount());
+      });
       marker.addTo(layer.current!);
       points.push([station.latitude, station.longitude]);
     });
@@ -114,7 +132,7 @@ export default function StationMap({ stations }: { stations: PublicStation[] }) 
       ref={container}
       role="region"
       aria-label="Mapa de estaciones de monitoreo"
-      className="z-0 h-[420px] w-full overflow-hidden rounded-2xl border border-emerald-950/5 shadow-card"
+      className={cn("z-0 w-full overflow-hidden border border-line bg-line", className)}
     />
   );
 }
